@@ -47,6 +47,12 @@ mod imp {
         #[template_child]
         pub(crate) solidstyle_pressure_curves_row: TemplateChild<adw::ComboRow>,
         #[template_child]
+        pub(crate) solidstyle_pressure_min_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub(crate) solidstyle_taper_start_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub(crate) solidstyle_taper_end_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
         pub(crate) texturedstyle_density_row: TemplateChild<adw::SpinRow>,
         #[template_child]
         pub(crate) texturedstyle_distribution_row: TemplateChild<adw::ComboRow>,
@@ -406,6 +412,47 @@ impl RnBrushPage {
             }
         ));
 
+        // Minimum width and tapered ends of the solid style
+        imp.solidstyle_pressure_min_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .solid_options
+                    .pressure_min = (row.value() / 100.0).clamp(0.0, 1.0);
+            }
+        ));
+        imp.solidstyle_taper_start_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .solid_options
+                    .taper_start = row.value().max(0.0);
+            }
+        ));
+        imp.solidstyle_taper_end_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .solid_options
+                    .taper_end = row.value().max(0.0);
+            }
+        ));
+
         // Shape recognition
         imp.brush_shape_recognition_row
             .connect_active_notify(clone!(
@@ -505,6 +552,12 @@ impl RnBrushPage {
             .set_value(brush_config.smoothness * 100.0);
         imp.brush_shape_recognition_row
             .set_active(brush_config.shape_recognition);
+        imp.solidstyle_pressure_min_row
+            .set_value(brush_config.solid_options.pressure_min * 100.0);
+        imp.solidstyle_taper_start_row
+            .set_value(brush_config.solid_options.taper_start);
+        imp.solidstyle_taper_end_row
+            .set_value(brush_config.solid_options.taper_end);
         imp.brush_smoothness_row
             .set_sensitive(brush_config.builder_type == PenPathBuilderType::Smoothed);
 

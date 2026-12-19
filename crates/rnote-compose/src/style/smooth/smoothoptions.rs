@@ -25,6 +25,17 @@ pub struct SmoothOptions {
     /// Pressure curve.
     #[serde(rename = "pressure_curve")]
     pub pressure_curve: PressureCurve,
+    /// The width at no pressure, as a fraction of the stroke width, in the range [0.0, 1.0].
+    ///
+    /// The pressure curve spreads the pressure over the widths from here to the full stroke width.
+    #[serde(rename = "pressure_min", with = "crate::serialize::f64_dp3")]
+    pub pressure_min: f64,
+    /// The length over which a pen path gets thinner towards its start. Zero for no taper.
+    #[serde(rename = "taper_start", with = "crate::serialize::f64_dp3")]
+    pub taper_start: f64,
+    /// The length over which a pen path gets thinner towards its end. Zero for no taper.
+    #[serde(rename = "taper_end", with = "crate::serialize::f64_dp3")]
+    pub taper_end: f64,
     /// Line style.
     #[serde(rename = "line_style")]
     pub line_style: LineStyle,
@@ -46,6 +57,9 @@ impl Default for SmoothOptions {
             stroke_color: Some(Color::BLACK),
             fill_color: None,
             pressure_curve: PressureCurve::default(),
+            pressure_min: 0.0,
+            taper_start: 0.0,
+            taper_end: 0.0,
             line_style,
             line_cap,
             piet_stroke_style: Self::compute_piet_stroke_style(stroke_width, line_style, line_cap),
@@ -54,6 +68,32 @@ impl Default for SmoothOptions {
 }
 
 impl SmoothOptions {
+    /// The longest taper.
+    pub const TAPER_MAX: f64 = 1000.0;
+
+    /// The width of a pen path at the given pressure (in the range [0.0, 1.0]).
+    pub fn width_for_pressure(&self, pressure: f64) -> f64 {
+        let min = if self.pressure_min.is_finite() {
+            self.pressure_min.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let response = self.pressure_curve.apply(1.0, pressure.clamp(0.0, 1.0));
+        self.stroke_width * (min + (1.0 - min) * response)
+    }
+
+    /// The factor by which a pen path is thinner at the distance `pos` from its start, when it is `length` long.
+    pub fn taper_factor(&self, pos: f64, length: f64) -> f64 {
+        let ramp = |dist: f64, taper: f64| {
+            if taper.is_finite() && taper > 0.0 {
+                (dist / taper).clamp(0.0, 1.0)
+            } else {
+                1.0
+            }
+        };
+        ramp(pos, self.taper_start) * ramp(length - pos, self.taper_end)
+    }
+
     /// The ratio between the length of a dash and the width of the stroke
     const DASH_LENGTH_TO_WIDTH_RATIO: f64 = f64::consts::E;
 
@@ -126,6 +166,12 @@ impl<'de> Deserialize<'de> for SmoothOptions {
             pub fill_color: Option<Color>,
             #[serde(rename = "pressure_curve")]
             pub pressure_curve: PressureCurve,
+            #[serde(rename = "pressure_min")]
+            pub pressure_min: f64,
+            #[serde(rename = "taper_start")]
+            pub taper_start: f64,
+            #[serde(rename = "taper_end")]
+            pub taper_end: f64,
             #[serde(rename = "line_style")]
             pub line_style: LineStyle,
             #[serde(rename = "line_cap")]
@@ -139,6 +185,9 @@ impl<'de> Deserialize<'de> for SmoothOptions {
                     stroke_color: value.stroke_color,
                     fill_color: value.fill_color,
                     pressure_curve: value.pressure_curve,
+                    pressure_min: value.pressure_min,
+                    taper_start: value.taper_start,
+                    taper_end: value.taper_end,
                     line_style: value.line_style,
                     line_cap: value.line_cap,
                 }
@@ -158,6 +207,9 @@ impl<'de> Deserialize<'de> for SmoothOptions {
             stroke_color: precursor.stroke_color,
             fill_color: precursor.fill_color,
             pressure_curve: precursor.pressure_curve,
+            pressure_min: precursor.pressure_min,
+            taper_start: precursor.taper_start,
+            taper_end: precursor.taper_end,
             line_style: precursor.line_style,
             line_cap: precursor.line_cap,
             piet_stroke_style: Self::compute_piet_stroke_style(

@@ -147,3 +147,147 @@ fn a_recognized_shape_is_saved() {
     assert_eq!(anchors.len(), 2);
     assert!((anchors[0] - line[0]).length() < 0.01 && (anchors[1] - line[40]).length() < 0.01);
 }
+
+/// Rendering of the solid brush: width at low pressure and tapered ends.
+mod solid_rendering {
+    use crate::Image;
+    use p2d::math::Vector2;
+    use rnote_compose::penpath::{Element, PenPath, Segment};
+    use rnote_compose::style::Composer;
+    use rnote_compose::style::PressureCurve;
+    use rnote_compose::style::smooth::SmoothOptions;
+
+    /// A horizontal path from x = 0 to 400 at y = 50 with the given pressure, made of short lines.
+    fn path(pressure: f64) -> PenPath {
+        let mut path = PenPath::new(Element::new(Vector2::new(0.0, 50.0), pressure));
+        path.segments.extend((1..=80).map(|i| Segment::LineTo {
+            end: Element::new(Vector2::new(5.0 * i as f64, 50.0), pressure),
+        }));
+        path
+    }
+
+    /// The thickness of the ink at the given x positions.
+    fn thickness(path: &PenPath, options: &SmoothOptions, xs: &[f64]) -> Vec<f64> {
+        let bounds = path.composed_bounds(options);
+        let image = Image::gen_with_piet(
+            |cx| {
+                path.draw_composed(cx, options);
+                Ok(())
+            },
+            bounds,
+            1.0,
+        )
+        .unwrap();
+        let (width, height) = (image.pixel_width as usize, image.pixel_height as usize);
+        assert_eq!(image.data.len(), width * height * 4);
+        xs.iter()
+            .map(|&x| {
+                let column = ((x - bounds.mins.x).round() as usize).min(width - 1);
+                // The coverage of every pixel of the column, added up.
+                (0..height)
+                    .map(|row| f64::from(image.data[(row * width + column) * 4 + 3]) / 255.0)
+                    .sum()
+            })
+            .collect()
+    }
+
+    fn options(width: f64) -> SmoothOptions {
+        SmoothOptions {
+            stroke_width: width,
+            pressure_curve: PressureCurve::Linear,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_minimum_width_applies_at_low_pressure() {
+        let mut options = options(20.0);
+        // Without a minimum, a tenth of the pressure gives a tenth of the width.
+        let thin = thickness(&path(0.1), &options, &[200.0])[0];
+        assert!((thin - 2.0).abs() < 0.6, "{thin}");
+        // With a minimum of half: 50 % + 10 % of the remaining half.
+        options.pressure_min = 0.5;
+        let thick = thickness(&path(0.1), &options, &[200.0])[0];
+        assert!((thick - 11.0).abs() < 0.6, "{thick}");
+        // Full pressure gives the full width either way.
+        let full = thickness(&path(1.0), &options, &[200.0])[0];
+        assert!((full - 20.0).abs() < 0.6, "{full}");
+        assert_eq!(options.width_for_pressure(1.0), 20.0);
+        // Values that make no sense are handled.
+        options.pressure_min = f64::NAN;
+        assert_eq!(options.width_for_pressure(0.0), 0.0);
+        options.pressure_min = 7.0;
+        assert_eq!(options.width_for_pressure(0.0), 20.0);
+        assert_eq!(options.width_for_pressure(-3.0), 20.0);
+    }
+
+    #[test]
+    fn tapered_ends_get_thinner_and_the_middle_keeps_its_width() {
+        let mut options = options(20.0);
+        options.taper_start = 100.0;
+        options.taper_end = 40.0;
+        let t = thickness(
+            &path(1.0),
+            &options,
+            &[10.0, 50.0, 100.0, 200.0, 360.0, 380.0, 395.0],
+        );
+        // The start grows over 100: a tenth, half, full.
+        assert!((t[0] - 2.0).abs() < 0.8, "{t:?}");
+        assert!((t[1] - 10.0).abs() < 0.8, "{t:?}");
+        assert!((t[2] - 20.0).abs() < 0.8, "{t:?}");
+        assert!((t[3] - 20.0).abs() < 0.8, "{t:?}");
+        // The end shrinks over the last 40.
+        assert!((t[4] - 20.0).abs() < 0.8, "{t:?}");
+        assert!((t[5] - 10.0).abs() < 0.8, "{t:?}");
+        assert!((t[6] - 2.5).abs() < 0.8, "{t:?}");
+
+        // Without tapers the width is the same everywhere.
+        let plain = thickness(
+            &path(1.0),
+            &super::solid_rendering::options(20.0),
+            &[10.0, 200.0, 390.0],
+        );
+        for value in plain {
+            assert!((value - 20.0).abs() < 0.8, "{value}");
+        }
+        // The factor itself, also for values that make no sense.
+        assert_eq!(options.taper_factor(50.0, 400.0), 0.5);
+        assert_eq!(options.taper_factor(390.0, 400.0), 0.25);
+        options.taper_start = f64::NAN;
+        options.taper_end = -5.0;
+        assert_eq!(options.taper_factor(1.0, 400.0), 1.0);
+    }
+
+    #[test]
+    fn a_part_of_a_path_that_is_still_drawn_tapers_only_at_its_start() {
+        let mut options = options(20.0);
+        options.taper_start = 100.0;
+        options.taper_end = 100.0;
+        // The part from x = 50 on, of a path that goes on.
+        let mut part = PenPath::new(Element::new(Vector2::new(50.0, 50.0), 1.0));
+        part.segments.extend((11..=40).map(|i| Segment::LineTo {
+            end: Element::new(Vector2::new(5.0 * i as f64, 50.0), 1.0),
+        }));
+        let bounds = part.composed_bounds(&options);
+        let image = Image::gen_with_piet(
+            |cx| {
+                part.draw_composed_part(cx, &options, 50.0, false);
+                Ok(())
+            },
+            bounds,
+            1.0,
+        )
+        .unwrap();
+        let (width, height) = (image.pixel_width as usize, image.pixel_height as usize);
+        let at = |x: f64| -> f64 {
+            let column = ((x - bounds.mins.x).round() as usize).min(width - 1);
+            (0..height)
+                .map(|row| f64::from(image.data[(row * width + column) * 4 + 3]) / 255.0)
+                .sum()
+        };
+        // It continues the taper of the start where the part before it left off, and is not thinner at its end.
+        assert!((at(55.0) - 11.0).abs() < 0.8, "{}", at(55.0));
+        assert!((at(150.0) - 20.0).abs() < 0.8, "{}", at(150.0));
+        assert!((at(195.0) - 20.0).abs() < 0.8, "{}", at(195.0));
+    }
+}

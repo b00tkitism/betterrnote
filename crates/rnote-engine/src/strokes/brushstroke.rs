@@ -585,9 +585,23 @@ impl BrushStroke {
                         .copied(),
                 );
 
+                // The length of the path before this part, for a tapered start. Only the beginning matters.
+                let mut offset = 0.0;
+                if options.taper_start > 0.0 {
+                    let mut prev = self.path.start.pos;
+                    for segment in &self.path.segments[..path_len.saturating_sub(n_last_segments)] {
+                        offset += (segment.end().pos - prev).length();
+                        prev = segment.end().pos;
+                        if offset >= options.taper_start {
+                            break;
+                        }
+                    }
+                }
+
                 let image = Image::gen_with_piet(
                     |piet_cx| {
-                        range_path.draw_composed(piet_cx, options);
+                        // The stroke is still being drawn: it has no end yet.
+                        range_path.draw_composed_part(piet_cx, options, offset, false);
                         Ok(())
                     },
                     range_path.composed_bounds(options),

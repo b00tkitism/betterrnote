@@ -247,60 +247,25 @@ impl Composer<SmoothOptions> for PenPath {
     }
 
     fn draw_composed(&self, cx: &mut impl piet::RenderContext, options: &SmoothOptions) {
-        let Some(color) = options.stroke_color else {
-            return;
-        };
+        self.draw_composed_part(cx, options, 0.0, true);
+    }
+}
 
-        let mut full_path = kurbo::BezPath::new();
-        let mut single_pos = true;
-        let mut prev = self.start;
-
-        cx.save().unwrap();
-
-        for seg in self.segments.iter() {
-            if seg.end().pos == self.start.pos {
-                continue;
-            } else {
-                single_pos = false;
-            }
-
-            let bez_path = {
-                match seg {
-                    Segment::LineTo { end } => {
-                        let (width_start, width_end) = (
-                            options
-                                .pressure_curve
-                                .apply(options.stroke_width, prev.pressure),
-                            options
-                                .pressure_curve
-                                .apply(options.stroke_width, end.pressure),
-                        );
-
-                        let bez_path = compose_lines_variable_width(
-                            &[Line {
-                                start: prev.pos,
-                                end: end.pos,
-                            }],
-                            width_start,
-                            width_end,
-                            options,
-                        );
-
-                        prev = *end;
-                        bez_path
-                    }
+impl PenPath {
+    /// The lines every segment is drawn with.
+    fn segment_lines(&self) -> Vec<Vec<Line>> {
+        let mut prev = self.start.pos;
+        self.segments
+            .iter()
+            .map(|seg| {
+                let lines = match seg {
+                    Segment::LineTo { end } => vec![Line {
+                        start: prev,
+                        end: end.pos,
+                    }],
                     Segment::QuadBezTo { cp, end } => {
-                        let (width_start, width_end) = (
-                            options
-                                .pressure_curve
-                                .apply(options.stroke_width, prev.pressure),
-                            options
-                                .pressure_curve
-                                .apply(options.stroke_width, end.pressure),
-                        );
-
                         let quadbez = QuadraticBezier {
-                            start: prev.pos,
+                            start: prev,
                             cp: *cp,
                             end: end.pos,
                         };
@@ -308,25 +273,11 @@ impl Composer<SmoothOptions> for PenPath {
                             quadbez.outline_path().perimeter(0.25),
                         )
                         .max(2);
-                        let lines = quadbez.approx_with_lines(n_splits);
-                        let bez_path =
-                            compose_lines_variable_width(&lines, width_start, width_end, options);
-
-                        prev = *end;
-                        bez_path
+                        quadbez.approx_with_lines(n_splits)
                     }
                     Segment::CubBezTo { cp1, cp2, end } => {
-                        let (width_start, width_end) = (
-                            options
-                                .pressure_curve
-                                .apply(options.stroke_width, prev.pressure),
-                            options
-                                .pressure_curve
-                                .apply(options.stroke_width, end.pressure),
-                        );
-
                         let cubbez = CubicBezier {
-                            start: prev.pos,
+                            start: prev,
                             cp1: *cp1,
                             cp2: *cp2,
                             end: end.pos,
@@ -335,30 +286,108 @@ impl Composer<SmoothOptions> for PenPath {
                             cubbez.outline_path().perimeter(0.25),
                         )
                         .max(2);
-                        let lines = cubbez.approx_with_lines(n_splits);
-                        let bez_path =
-                            compose_lines_variable_width(&lines, width_start, width_end, options);
-
-                        prev = *end;
-                        bez_path
+                        cubbez.approx_with_lines(n_splits)
                     }
+                };
+                prev = seg.end().pos;
+                lines
+            })
+            .collect()
+    }
+
+    /// The length of the path as it is drawn.
+    pub fn drawn_length(&self) -> f64 {
+        self.segment_lines()
+            .iter()
+            .flatten()
+            .map(|line| (line.end - line.start).length())
+            .sum()
+    }
+
+    /// Draws the path as a part of a longer one: `offset` is the length of the path before this part,
+    /// and `is_end` says whether the path ends with this part. Both matter for tapered ends.
+    pub fn draw_composed_part(
+        &self,
+        cx: &mut impl piet::RenderContext,
+        options: &SmoothOptions,
+        offset: f64,
+        is_end: bool,
+    ) {
+        let Some(color) = options.stroke_color else {
+            return;
+        };
+
+        let segment_lines = self.segment_lines();
+        let length =
+            |lines: &[Line]| -> f64 { lines.iter().map(|l| (l.end - l.start).length()).sum() };
+        // Without an end, the path is treated as going on far beyond the taper.
+        let total = if is_end {
+            offset + segment_lines.iter().map(|l| length(l)).sum::<f64>()
+        } else {
+            f64::INFINITY
+        };
+        let width_at = |pressure: f64, pos: f64| {
+            options.width_for_pressure(pressure) * options.taper_factor(pos, total)
+        };
+
+        let mut full_path = kurbo::BezPath::new();
+        let mut single_pos = true;
+        let mut prev = self.start;
+        let mut pos = offset;
+
+        cx.save().unwrap();
+
+        for (seg, lines) in self.segments.iter().zip(&segment_lines) {
+            let end = seg.end();
+            let seg_len = length(lines);
+            if end.pos == self.start.pos {
+                pos += seg_len;
+                continue;
+            } else {
+                single_pos = false;
+            }
+
+            // The taper is not linear over a segment that reaches into it only partly, so such segments are
+            // drawn line by line.
+            let tapered = options.taper_factor(pos, total) < 1.0
+                || options.taper_factor(pos + seg_len, total) < 1.0;
+            if tapered && lines.len() > 1 && seg_len > 0.0 {
+                let mut line_pos = pos;
+                for line in lines {
+                    let line_len = (line.end - line.start).length();
+                    let pressure_at = |p: f64| {
+                        prev.pressure + (end.pressure - prev.pressure) * ((p - pos) / seg_len)
+                    };
+                    full_path.extend(compose_lines_variable_width(
+                        std::slice::from_ref(line),
+                        width_at(pressure_at(line_pos), line_pos),
+                        width_at(pressure_at(line_pos + line_len), line_pos + line_len),
+                        options,
+                    ));
+                    line_pos += line_len;
                 }
-            };
+            } else {
+                full_path.extend(compose_lines_variable_width(
+                    lines,
+                    width_at(prev.pressure, pos),
+                    width_at(end.pressure, pos + seg_len),
+                    options,
+                ));
+            }
 
             // Outlines for debugging
             //let stroke_brush = cx.solid_brush(piet::Color::RED);
             //cx.stroke(bez_path.clone(), &stroke_brush, 0.2);
 
-            full_path.extend(bez_path);
+            pos += seg_len;
+            prev = end;
         }
 
         cx.fill(full_path, &Into::<piet::Color>::into(color));
 
         // Single element/position strokes need special treatment to be rendered
         if single_pos {
-            let start_width = options
-                .pressure_curve
-                .apply(options.stroke_width, self.start.pressure);
+            let start_width = options.width_for_pressure(self.start.pressure);
             cx.fill(
                 kurbo::Circle::new(self.start.pos.to_kurbo_point(), start_width * 0.5),
                 &Into::<piet::Color>::into(color),

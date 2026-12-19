@@ -26,4 +26,5 @@ The highest-priority unblocked task comes first.
 | T-020 | Shape recognition | PRC-003 | TESTED (11 tests), not tried by hand. Open: triangle snapping, multi-stroke shapes |
 | T-021 | Key-point snapping and shape guides | PRC-005, PRC-002 | TESTED in the engine (15 tests), not tried by hand. Open: arc / angle guides, guide rotation, snapping while moving a selection |
 | T-022 | Measurements of the selection | MEA-002 | TESTED in the engine (4 tests), popover not tried by hand. Open: live labels, drawing scale |
+| T-023 | Minimum pressure width and tapered ends | STR-006, STR-007 | TESTED by rendering (3 tests), not tried by hand. Open: freely editable curve |
 | T-012 | User layers: model, engine operations, rendering/export, panel | LAY-001, LAY-002, LAY-004 | TESTED in the engine (14 tests); panel IMPLEMENTED, not tried by hand. Open: drag-to-reorder, thumbnails, blend modes, automatic layering mode |

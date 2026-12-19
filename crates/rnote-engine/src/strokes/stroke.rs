@@ -485,9 +485,7 @@ impl Stroke {
                 let mut pressures: Vec<f64> = elements_vec
                     .iter()
                     .map(|element| match &stroke_style {
-                        Style::Smooth(options) => {
-                            options.pressure_curve.apply(stroke_width, element.pressure)
-                        }
+                        Style::Smooth(options) => options.width_for_pressure(element.pressure),
                         Style::Rough(_) | Style::Textured(_) => stroke_width * element.pressure,
                     })
                     .collect();

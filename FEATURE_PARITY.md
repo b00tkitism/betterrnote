@@ -62,8 +62,8 @@ The completion percentages at the end are counted from the rows of this table; t
 | STR-003 | Tilt, azimuth, velocity, timestamps per sample | IMPLEMENTED | **new**: `Element` stores an optional tilt (x/y, −1..1) and the time since stroke start (ms), packed into 8 bytes (element is 32 bytes); `tilt()`, `azimuth()`, `time()`, `speed_to()`. The brush records the time; the UI reads GDK `Xtilt`/`Ytilt` (incl. motion history) and turns them into canvas directions when the view is rotated. Optional serde fields, older files load unchanged. Kept by the Simple, Curved and Smoothed builders and in the raw input | not checked with a real pen (none available); the Modeled builder drops it; nothing renders from tilt yet (needs stamp brushes, REN-010) | P1 | Values round-trip through file |
 | STR-004 | Post-drawing brush / colour / width / opacity change | PARTIAL | selection colour change (upstream); **new**: width and opacity of the selection (`Engine::change_selection_stroke_width`, `change_selection_opacity`), sliders in the selector popover, undoable, one drag is one undo step, path unchanged. 6 tests; sliders not tried by hand | replacing the brush type of existing strokes | P1 | Undoable, preserves geometry |
 | STR-005 | Post-drawing smoothing change | TESTED | **new**: `Engine::change_selection_smoothness` (undoable, slider drags coalesce into one history entry), selector popover with a smoothness slider | — | P1 | Changing smoothness on selection regenerates path from raw input |
-| STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
-| STR-007 | Tapering, caps, joins | PARTIAL | `LineCap::{Straight, Rounded}` | taper start/end | P2 | |
+| STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves, upstream); **new**: minimum width at no pressure (`SmoothOptions::pressure_min`, brush page), so the curve spreads over a chosen width range. 1 rendering test; not tried by hand | a freely editable curve (reference `input-PressureFunction.h`) | P1 | |
+| STR-007 | Tapering, caps, joins | TESTED | `LineCap::{Straight, Rounded}` (upstream); **new**: tapered start and end of solid brush strokes (`SmoothOptions::taper_start` / `taper_end`, brush page), also while the stroke is drawn (`PenPath::draw_composed_part`). Not found in the reference (own addition). 2 rendering tests; not tried by hand | — | P2 | |
 | STR-008 | Stroke splitting at exact intersection | TESTED | `slice_path` splits line, quadratic and cubic segments at the exact crossing (used by the slice tool, SLC-001). The eraser's split mode still removes whole segments | — | P1 | |
 | STR-009 | Stroke grouping | TESTED | groups stored per stroke (`ChronoComponent::group`), `Engine::group_selection` / `ungroup_selection` (Ctrl+G, Ctrl+Shift+G); selecting one member selects the group; duplicates form a new group; saved; undoable. Reference has `GroupSelection` / `UngroupSelection`. 4 tests; buttons not tried by hand | nested groups; groups are lost on copy and paste | P2 | |
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 174 (44 compose, 130 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 177 (44 compose, 133 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -242,7 +242,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 |---|---|---|---|---|
 | Canvas | 16 | 8 | 5 | 50 % |
 | Rendering | 12 | 5 | 4 | 42 % |
-| Stroke model | 9 | 6 | 3 | 67 % |
+| Stroke model | 9 | 7 | 2 | 78 % |
 | Input | 12 | 7 | 4 | 58 % |
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **68** | **33** | **55 %** |
+| **All** | **124** | **69** | **32** | **56 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.
