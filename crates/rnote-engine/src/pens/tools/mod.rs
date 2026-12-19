@@ -1,4 +1,5 @@
 // Modules
+mod colorpicker;
 mod laser;
 mod nudge;
 mod offsetcamera;
@@ -7,6 +8,7 @@ mod verticalspace;
 mod zoom;
 
 // Re-Exports
+use colorpicker::ColorPickerTool;
 use laser::LaserTool;
 use nudge::NudgeTool;
 pub(crate) use nudge::NudgeWeights;
@@ -47,6 +49,7 @@ pub struct Tools {
     laser_tool: LaserTool,
     nudge_tool: NudgeTool,
     slice_tool: SliceTool,
+    colorpicker_tool: ColorPickerTool,
 }
 
 impl PenBehaviour for Tools {
@@ -82,6 +85,7 @@ impl PenBehaviour for Tools {
             ToolStyle::Laser => self.laser_tool.handle_event(event, now, engine_view),
             ToolStyle::Nudge => self.nudge_tool.handle_event(event, now, engine_view),
             ToolStyle::Slice => self.slice_tool.handle_event(event, now, engine_view),
+            ToolStyle::ColorPicker => self.colorpicker_tool.handle_event(event, engine_view),
         }
     }
 
@@ -102,6 +106,7 @@ impl DrawableOnDoc for Tools {
             ToolStyle::Laser => self.laser_tool.bounds_on_doc(engine_view),
             ToolStyle::Nudge => self.nudge_tool.bounds_on_doc(engine_view),
             ToolStyle::Slice => self.slice_tool.bounds_on_doc(engine_view),
+            ToolStyle::ColorPicker => self.colorpicker_tool.bounds_on_doc(engine_view),
         }
     }
 
@@ -130,6 +135,9 @@ impl DrawableOnDoc for Tools {
             }
             ToolStyle::Slice => {
                 self.slice_tool.draw_on_doc(cx, engine_view)?;
+            }
+            ToolStyle::ColorPicker => {
+                self.colorpicker_tool.draw_on_doc(cx, engine_view)?;
             }
         }
 

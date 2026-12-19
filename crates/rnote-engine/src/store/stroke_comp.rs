@@ -771,6 +771,24 @@ impl StrokeStore {
             .collect()
     }
 
+    /// The colour of the topmost stroke at the position: its stroke colour, else its fill colour.
+    ///
+    /// Is `None` when there is no stroke with a colour there (images have none).
+    pub(crate) fn color_at(&self, pos: Vector2, viewport: Aabb) -> Option<Color> {
+        self.stroke_hitboxes_contain_coord(viewport, pos)
+            .into_iter()
+            .rev()
+            .find_map(|key| match self.stroke_components.get(key)?.as_ref() {
+                Stroke::BrushStroke(BrushStroke { style, .. })
+                | Stroke::ShapeStroke(ShapeStroke { style, .. }) => style
+                    .stroke_color()
+                    .filter(|c| c.a > 0.0)
+                    .or(style.fill_color().filter(|c| c.a > 0.0)),
+                Stroke::TextStroke(textstroke) => Some(textstroke.text_style.color),
+                _ => None,
+            })
+    }
+
     /// Return all keys below the given `y`.
     pub(crate) fn keys_below_y(&self, y: f64) -> Vec<StrokeKey> {
         self.stroke_components

@@ -398,6 +398,12 @@ impl RnAppWindow {
                 .redo_button()
                 .set_sensitive(!hide_redo);
         }
+        if let Some(picked_color) = widget_flags.picked_color {
+            use rnote_engine::ext::GdkRGBAExt;
+            self.overlays()
+                .colorpicker()
+                .set_stroke_color(gdk::RGBA::from_compose_color(picked_color.into()));
+        }
         if let Some(enable_text_input) = widget_flags.enable_text_input {
             canvas.enable_text_input(enable_text_input);
         }

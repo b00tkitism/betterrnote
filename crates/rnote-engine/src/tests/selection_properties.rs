@@ -187,3 +187,55 @@ fn changed_properties_are_saved() {
     assert_eq!(width(&loaded, key), 17.5);
     assert_eq!(alpha(&loaded, key), 0.5);
 }
+
+#[test]
+fn the_colour_picker_reports_the_colour_under_the_pen() {
+    use crate::pens::pensconfig::toolsconfig::ToolStyle;
+    use rnote_compose::Color;
+
+    let mut engine = Engine::default();
+    let a = draw_line(&mut engine, 100.0);
+    let b = draw_line(&mut engine, 100.0);
+    // The upper stroke is green, the lower one keeps the brush colour.
+    let green = Color::new(0.0, 0.8, 0.2, 1.0);
+    engine.store.set_selected_keys(&[b], true);
+    let _ = engine.change_selection_stroke_colors(green);
+    let _ = engine.deselect_all_strokes();
+    let _ = a;
+
+    engine.config.write().pens_config.tools_config.style = ToolStyle::ColorPicker;
+    let _ = engine.change_pen_style(PenStyle::Tools);
+    let now = Instant::now();
+    let press = |engine: &mut Engine, pos: Vector2| {
+        let element = Element::new(pos, 0.5);
+        let (_, flags) = engine.handle_pen_event(
+            PenEvent::Down {
+                element,
+                modifier_keys: HashSet::new(),
+            },
+            None,
+            now,
+        );
+        // Nothing is picked before the pen is lifted.
+        assert_eq!(flags.picked_color, None);
+        let (_, flags) = engine.handle_pen_event(
+            PenEvent::Up {
+                element,
+                modifier_keys: HashSet::new(),
+            },
+            None,
+            now,
+        );
+        flags.picked_color.map(Color::from)
+    };
+
+    // On the strokes: the colour of the topmost one.
+    let picked = press(&mut engine, Vector2::new(200.0, 100.0)).unwrap();
+    assert!((picked.g - 0.8).abs() < 0.01 && picked.r < 0.01);
+    // Beside them: the background colour.
+    let background = engine.document.config.background.color;
+    let picked = press(&mut engine, Vector2::new(200.0, 400.0)).unwrap();
+    assert!((picked.r - background.r).abs() < 0.01 && (picked.b - background.b).abs() < 0.01);
+    // Picking does not change the document.
+    assert_eq!(engine.store.stroke_keys_as_rendered().len(), 2);
+}

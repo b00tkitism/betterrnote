@@ -145,6 +145,16 @@
           </object>
         </child>
         <child>
+          <object class="GtkToggleButton" id="toolstyle_colorpicker_toggle">
+            <property name="tooltip_text" translatable="yes">Pick a Color from the Canvas</property>
+            <property name="group">toolstyle_verticalspace_toggle</property>
+            <property name="icon-name">pen-tools-colorpicker-symbolic</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
           <object class="GtkToggleButton" id="toolstyle_slice_toggle">
             <property name="tooltip_text" translatable="yes">Slice</property>
             <property name="group">toolstyle_verticalspace_toggle</property>

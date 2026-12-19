@@ -30,6 +30,9 @@ pub enum ToolStyle {
     /// Cuts strokes.
     #[serde(rename = "slice")]
     Slice,
+    /// Picks a colour from the canvas.
+    #[serde(rename = "color_picker")]
+    ColorPicker,
 }
 
 impl Default for ToolStyle {

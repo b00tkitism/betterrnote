@@ -24,6 +24,8 @@ pub struct WidgetFlags {
     pub hide_redo: Option<bool>,
     /// Changes whether text input in the UI toolkit should be enabled.
     pub enable_text_input: Option<bool>,
+    /// A colour that was picked from the canvas (as RGBA8), to be made the current stroke colour.
+    pub picked_color: Option<u32>,
 }
 
 impl Default for WidgetFlags {
@@ -40,6 +42,7 @@ impl Default for WidgetFlags {
             hide_undo: None,
             hide_redo: None,
             enable_text_input: None,
+            picked_color: None,
         }
     }
 }
@@ -71,6 +74,9 @@ impl std::ops::BitOrAssign for WidgetFlags {
         }
         if rhs.enable_text_input.is_some() {
             self.enable_text_input = rhs.enable_text_input;
+        }
+        if rhs.picked_color.is_some() {
+            self.picked_color = rhs.picked_color;
         }
     }
 }
