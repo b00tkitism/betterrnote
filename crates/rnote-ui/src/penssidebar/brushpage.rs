@@ -43,6 +43,8 @@ mod imp {
         #[template_child]
         pub(crate) brush_smoothness_row: TemplateChild<adw::SpinRow>,
         #[template_child]
+        pub(crate) brush_shape_recognition_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
         pub(crate) solidstyle_pressure_curves_row: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub(crate) texturedstyle_density_row: TemplateChild<adw::SpinRow>,
@@ -404,6 +406,21 @@ impl RnBrushPage {
             }
         ));
 
+        // Shape recognition
+        imp.brush_shape_recognition_row
+            .connect_active_notify(clone!(
+                #[weak]
+                appwindow,
+                move |row| {
+                    appwindow
+                        .engine_config()
+                        .write()
+                        .pens_config
+                        .brush_config
+                        .shape_recognition = row.is_active();
+                }
+            ));
+
         // Solid style
         // Pressure curve
         imp.solidstyle_pressure_curves_row
@@ -486,6 +503,8 @@ impl RnBrushPage {
         self.set_buildertype(brush_config.builder_type);
         imp.brush_smoothness_row
             .set_value(brush_config.smoothness * 100.0);
+        imp.brush_shape_recognition_row
+            .set_active(brush_config.shape_recognition);
         imp.brush_smoothness_row
             .set_sensitive(brush_config.builder_type == PenPathBuilderType::Smoothed);
 

@@ -80,6 +80,25 @@ pub struct BrushStroke {
 }
 
 impl BrushStroke {
+    /// The stroke as the shape it looks like (a line, triangle, rectangle or ellipse), if it does.
+    ///
+    /// The shape has the style of the stroke and its mean pressure. It has no raw input: the shape is not what was drawn.
+    pub(crate) fn recognized_shape(&self) -> Option<Self> {
+        let elements = std::iter::once(self.path.start)
+            .chain(self.path.segments.iter().map(|s| s.end()))
+            .collect::<Vec<Element>>();
+        let points = elements.iter().map(|e| e.pos).collect::<Vec<Vector2>>();
+        let shape = rnote_compose::penpath::recognize::recognize(&points)?;
+        let pressure = elements.iter().map(|e| e.pressure).sum::<f64>() / elements.len() as f64;
+        let path = PenPath::try_from_elements(
+            shape
+                .outline()
+                .into_iter()
+                .map(|pos| Element::new(pos, pressure)),
+        )?;
+        Some(Self::from_penpath(path, self.style.clone()))
+    }
+
     /// Cuts away the part of the stroke that is nearer than `radius` to the line from `a` to `b`.
     ///
     /// Returns `None` when the stroke is not touched, else the pieces that remain (none, when all of it is cut away).

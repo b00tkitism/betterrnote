@@ -105,6 +105,9 @@ pub struct BrushConfig {
     /// Smoothness used by the smoothed builder type, in range [0.0, 1.0].
     #[serde(rename = "smoothness")]
     pub smoothness: f64,
+    /// Whether finished strokes that look like a line, triangle, rectangle or ellipse are replaced by that shape.
+    #[serde(rename = "shape_recognition")]
+    pub shape_recognition: bool,
     #[serde(rename = "style")]
     pub style: BrushStyle,
     #[serde(rename = "marker_options")]
@@ -120,6 +123,7 @@ impl Default for BrushConfig {
         Self {
             builder_type: PenPathBuilderType::default(),
             smoothness: Self::SMOOTHNESS_DEFAULT,
+            shape_recognition: false,
             style: BrushStyle::default(),
             marker_options: MarkerOptions::default(),
             solid_options: SolidOptions::default(),

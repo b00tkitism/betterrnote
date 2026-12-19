@@ -306,6 +306,17 @@ impl PenBehaviour for Brush {
                                     );
                                 }
                             }
+
+                            // A stroke that was meant to be a shape is replaced by that shape.
+                            if engine_view
+                                .config
+                                .pens_config
+                                .brush_config
+                                .shape_recognition
+                                && let Some(shape) = brushstroke.recognized_shape()
+                            {
+                                *brushstroke = shape;
+                            }
                         }
 
                         // Finish up the last stroke

@@ -104,6 +104,13 @@ Classes: `nudge::Tool`, `nudge::PullTool`, `nudge::PushTool`, `drawing::NudgeSet
 - No align, distribute or invert-selection command was found in either binary (only `AlignToGrid`). Rnote has them as own additions.
 - Rnote: a flat group id per stroke instead of tree nodes, so groups can not be nested.
 
+## PRC-003: shape recognition (Core, `Input/ShapeRecognition`)
+
+- Stages seen in the log strings: strokes are collected, a "narrow-phase" classifies them (`sub_1805DC920`, not analysed; an ML path exists behind `mlRecognitionEnabled`), then `IdealReplacement` snaps the result: `trySnapToRightAngleTriangle`, `trySnapToIsoscelesTriangle`, `trySnapToEquilateralTriangle`, `trySnapToSquare`, `trySnapToRectangle`, and circle.
+- Rectangle (`sub_1805E0730`): accepted when the corner angles are within 1/9 turn (40°) of a right angle; every corner is then set to exactly 1/4 turn and the shape is moved back so that its centroid is unchanged.
+- Circle (`sub_1805DF910`): when the two radii are within 0.7–1.3 of each other, both become their mean. The outline is generated as 360 points. Rotation is snapped with steps of 1/18 and 1/24 turn (details not worked out).
+- Rnote: own classifier (closed/open test, corner finding by Ramer–Douglas–Peucker, ellipse fit), the two thresholds above are taken over. The square range (0.85–1/0.85) is an own choice; triangles are not snapped.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.

@@ -8,6 +8,7 @@ mod layers;
 mod nudge;
 mod selection_groups;
 mod selection_properties;
+mod shape_recognition;
 mod slice;
 mod smoothing;
 mod z_order;

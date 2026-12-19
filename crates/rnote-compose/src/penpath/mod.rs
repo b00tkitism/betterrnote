@@ -2,6 +2,8 @@
 mod element;
 /// Pulling a path at a point with a falloff along its length.
 pub mod nudge;
+/// Recognizing the shape a stroke was meant to be.
+pub mod recognize;
 mod segment;
 /// Cutting the part of a path away that lies inside a capsule.
 pub mod slice;

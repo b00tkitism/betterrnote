@@ -168,6 +168,12 @@ High values straighten strokes.</property>
                   <property name="climb-rate">1</property>
                 </object>
               </child>
+              <child>
+                <object class="AdwSwitchRow" id="brush_shape_recognition_row">
+                  <property name="title" translatable="yes">Recognize Shapes</property>
+                  <property name="subtitle" translatable="yes">Turn strokes that look like a line, triangle, rectangle or ellipse into that shape</property>
+                </object>
+              </child>
             </object>
           </child>
           <child>
