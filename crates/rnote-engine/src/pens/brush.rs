@@ -5,6 +5,7 @@ use super::pensconfig::BrushConfig;
 use super::pensconfig::brushconfig::BrushStyle;
 use crate::engine::{EngineView, EngineViewMut};
 use crate::store::StrokeKey;
+use crate::store::chrono_comp::StrokeLayer;
 use crate::strokes::BrushStroke;
 use crate::strokes::Stroke;
 use crate::strokes::brushstroke::RawInput;
@@ -105,15 +106,15 @@ impl PenBehaviour for Brush {
                     let brushstroke =
                         Stroke::BrushStroke(BrushStroke::new(element, preview_style.clone()));
 
+                    // Strokes for a user layer go to the active layer.
+                    let layer = engine_view
+                        .config
+                        .pens_config
+                        .brush_config
+                        .layer_for_current_options();
                     let current_stroke_key = engine_view.store.insert_stroke(
                         brushstroke,
-                        Some(
-                            engine_view
-                                .config
-                                .pens_config
-                                .brush_config
-                                .layer_for_current_options(),
-                        ),
+                        (!matches!(layer, StrokeLayer::UserLayer(_))).then_some(layer),
                     );
 
                     engine_view.store.regenerate_rendering_for_stroke(

@@ -358,6 +358,10 @@ impl RnAppWindow {
             canvas.set_unsaved_changes(true);
             canvas.set_empty(false);
         }
+        if widget_flags.store_modified || widget_flags.refresh_ui {
+            // Undo, redo and drawing can change the layers.
+            self.main_header().layersmenu().refresh(self);
+        }
         if widget_flags.view_modified {
             canvas.queue_allocate();
         }

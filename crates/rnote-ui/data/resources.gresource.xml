@@ -87,6 +87,12 @@
         <file compressed="true">icons/scalable/actions/mouse-button-secondary-symbolic.svg</file>
         <file compressed="true">icons/scalable/actions/pen-brush-style-marker-symbolic.svg</file>
         <file compressed="true">icons/scalable/actions/pen-brush-style-solid-symbolic.svg</file>
+        <file compressed="true">icons/scalable/actions/layers-symbolic.svg</file>
+        <file compressed="true">icons/scalable/actions/layer-visible-symbolic.svg</file>
+        <file compressed="true">icons/scalable/actions/layer-hidden-symbolic.svg</file>
+        <file compressed="true">icons/scalable/actions/layer-merge-down-symbolic.svg</file>
+        <file compressed="true">icons/scalable/actions/layer-select-contents-symbolic.svg</file>
+        <file compressed="true">icons/scalable/actions/layer-move-selection-symbolic.svg</file>
         <file compressed="true">icons/scalable/actions/selection-arrange-symbolic.svg</file>
         <file compressed="true">icons/scalable/actions/selection-smoothness-symbolic.svg</file>
         <file compressed="true">icons/scalable/actions/pen-brush-style-symbolic.svg</file>

@@ -64,6 +64,14 @@ Deviations:
 - Smoothness is clamped to 0.995 so σ stays finite.
 - The per-tool default smoothness lives in the tool database, not in the binary. Rnote's default is 0.25 for now.
 
+## LAY-001: layers (app DLL type metadata)
+
+- `LayerState` is `{ GUID id; LayerType type; string name; LayerAppearance appearance; float opacity; 4 × bool }`. Properties seen for the flags: `IsActive`, `ContainsSelection`, `IsLocked`, and visibility.
+- `LayeringMode` is `{ Automatic, Manual }` (`ToggleLayeringMode`).
+- `CanvasLayersElement` operations: `CreateLayer`, `RenameLayer`, `ReorderLayer`, `MoveLayer`, `ActivateLayer`, `ToggleLayerVisible`, `ToggleLayerFocus`, `ScrubLayer`, `MoveSelectionToLayer`, `Begin/Update/EndOpacityEdit`, `LoadLayerThumbnail`.
+- Layer menu actions: `Duplicate`, `Delete`, `MergeLayer`, `SelectLayerContents`, `ToggleLayerVisibility`, `SetLayerOpacity`.
+- Used for Rnote: the same set of fields and operations, and opacity edits bracketed as one undo step. **Not taken from the reference** (not found, own choices): what merge does to stacking (merged strokes go on top of the lower layer), where a new layer is inserted (above the active one), default names, and what happens when the active layer is hidden or locked. Automatic layering mode, layer focus, scrubbing and thumbnails are not implemented.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.

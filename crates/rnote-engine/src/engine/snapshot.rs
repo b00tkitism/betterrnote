@@ -32,6 +32,9 @@ pub struct EngineSnapshot {
     pub chrono_components: Arc<SecondaryMap<StrokeKey, Arc<ChronoComponent>>>,
     #[serde(rename = "chrono_counter")]
     pub chrono_counter: u32,
+    /// The user layers. Documents from before layers existed get a single layer.
+    #[serde(rename = "layers")]
+    pub layers: Arc<crate::store::Layers>,
 }
 
 impl Default for EngineSnapshot {
@@ -42,6 +45,7 @@ impl Default for EngineSnapshot {
             stroke_components: Arc::new(SlotMap::with_key()),
             chrono_components: Arc::new(SecondaryMap::new()),
             chrono_counter: 0,
+            layers: Arc::new(crate::store::Layers::default()),
         }
     }
 }

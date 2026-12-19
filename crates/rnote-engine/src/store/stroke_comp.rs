@@ -74,7 +74,7 @@ impl StrokeStore {
     pub(crate) fn stroke_keys_as_rendered(&self) -> Vec<StrokeKey> {
         self.keys_sorted_chrono()
             .into_iter()
-            .filter(|&key| !(self.trashed(key).unwrap_or(false)))
+            .filter(|&key| !self.not_shown(key))
             .collect::<Vec<StrokeKey>>()
     }
 
@@ -85,7 +85,7 @@ impl StrokeStore {
     ) -> Vec<StrokeKey> {
         self.keys_sorted_chrono_intersecting_bounds(bounds)
             .into_iter()
-            .filter(|&key| !(self.trashed(key).unwrap_or(false)))
+            .filter(|&key| !self.not_shown(key))
             .collect::<Vec<StrokeKey>>()
     }
 
@@ -93,7 +93,7 @@ impl StrokeStore {
     pub(crate) fn stroke_keys_as_rendered_in_bounds(&self, bounds: Aabb) -> Vec<StrokeKey> {
         self.keys_sorted_chrono_in_bounds(bounds)
             .into_iter()
-            .filter(|&key| !(self.trashed(key).unwrap_or(false)))
+            .filter(|&key| !self.not_shown(key))
             .collect::<Vec<StrokeKey>>()
     }
 
@@ -745,7 +745,11 @@ impl StrokeStore {
                     .map(|chrono_comp| chrono_comp.layer)
                     .unwrap_or_else(|| stroke.extract_default_layer());
 
-                Some(LayeredStroke { stroke, layer })
+                Some(LayeredStroke {
+                    stroke,
+                    layer,
+                    layer_opacity: self.layer_opacity_of(key),
+                })
             })
             .collect::<Vec<LayeredStroke>>();
 
@@ -769,7 +773,11 @@ impl StrokeStore {
                     .map(|chrono_comp| chrono_comp.layer)
                     .unwrap_or_else(|| stroke.extract_default_layer());
 
-                Some(LayeredStroke { stroke, layer })
+                Some(LayeredStroke {
+                    stroke,
+                    layer,
+                    layer_opacity: self.layer_opacity_of(key),
+                })
             })
             .collect::<Vec<LayeredStroke>>();
 
@@ -800,9 +808,11 @@ impl StrokeStore {
             .strokes
             .into_iter()
             .map(|stroke_content_stroke| {
-                let LayeredStroke { stroke, layer } = stroke_content_stroke;
+                let LayeredStroke { stroke, layer, .. } = stroke_content_stroke;
                 let offset = stroke.bounds().mins - clipboard_bounds.mins;
-                let key = self.insert_stroke((*stroke).clone(), Some(layer));
+                // Pasted content for a user layer goes to the active layer.
+                let layer = (!matches!(layer, StrokeLayer::UserLayer(_))).then_some(layer);
+                let key = self.insert_stroke((*stroke).clone(), layer);
 
                 // position strokes without resizing
                 self.set_stroke_pos(key, pos);

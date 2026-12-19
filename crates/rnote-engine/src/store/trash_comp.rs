@@ -86,6 +86,9 @@ impl StrokeStore {
 
         self.stroke_keys_as_rendered_intersecting_bounds(viewport)
             .into_iter()
+            .filter(|&key| !self.layer_locked(key))
+            .collect::<Vec<StrokeKey>>()
+            .into_iter()
             .for_each(|key| {
                 let mut trash_current_stroke = false;
 
@@ -135,6 +138,9 @@ impl StrokeStore {
 
         let new_strokes = self
             .stroke_keys_as_rendered_intersecting_bounds(viewport)
+            .into_iter()
+            .filter(|&key| !self.layer_locked(key))
+            .collect::<Vec<StrokeKey>>()
             .into_iter()
             .flat_map(|key| {
                 let Some(stroke) = Arc::make_mut(&mut self.stroke_components)

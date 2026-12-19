@@ -218,11 +218,20 @@ impl StrokeStore {
 
     pub(super) fn sort_keys_chrono(&self, keys: &mut [StrokeKey]) {
         let chrono_components = &self.chrono_components;
+        let layers = &self.layers;
+        // User layers are stacked by their position in the layer list, not by their id.
+        let stack_order = |layer: StrokeLayer| match layer {
+            StrokeLayer::UserLayer(id) => {
+                StrokeLayer::UserLayer(layers.position(id).map_or(u32::MAX, |p| p as u32))
+            }
+            other => other,
+        };
         keys.par_sort_unstable_by(|&first, &second| {
             if let Some(first_chrono) = chrono_components.get(first)
                 && let Some(second_chrono) = chrono_components.get(second)
             {
-                let layer_order = first_chrono.layer.cmp(&second_chrono.layer);
+                let layer_order =
+                    stack_order(first_chrono.layer).cmp(&stack_order(second_chrono.layer));
 
                 if layer_order != std::cmp::Ordering::Equal {
                     layer_order

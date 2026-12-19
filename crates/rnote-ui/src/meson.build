@@ -65,6 +65,7 @@ rnote_ui_sources = files(
     'groupediconpicker/mod.rs',
     'iconpicker.rs',
     'main.rs',
+    'layersmenu.rs',
     'mainheader.rs',
     'overlays.rs',
     'penpicker.rs',

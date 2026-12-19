@@ -1,6 +1,7 @@
 // Modules
 pub mod chrono_comp;
 pub mod keytree;
+pub mod layer_comp;
 pub mod render_comp;
 pub mod selection_comp;
 pub mod stroke_comp;
@@ -9,6 +10,7 @@ pub mod trash_comp;
 // Re-exports
 pub use chrono_comp::{ChronoComponent, ZOrderChange};
 use keytree::KeyTree;
+pub use layer_comp::{Layer, LayerId, Layers};
 pub use render_comp::RenderComponent;
 pub use selection_comp::SelectionComponent;
 pub use trash_comp::TrashComponent;
@@ -41,6 +43,8 @@ pub struct HistoryEntry {
     pub chrono_components: Arc<SecondaryMap<StrokeKey, Arc<ChronoComponent>>>,
     #[serde(rename = "chrono_counter")]
     pub chrono_counter: u32,
+    #[serde(rename = "layers")]
+    pub layers: Arc<Layers>,
 }
 
 impl Default for HistoryEntry {
@@ -51,6 +55,7 @@ impl Default for HistoryEntry {
             chrono_components: Arc::new(SecondaryMap::new()),
 
             chrono_counter: 0,
+            layers: Arc::new(Layers::default()),
         }
     }
 }
@@ -84,6 +89,9 @@ pub struct StrokeStore {
     /// Value must be kept equal to the [ChronoComponent] of the newest inserted or modified stroke.
     #[serde(rename = "chrono_counter")]
     chrono_counter: u32,
+    /// The user layers.
+    #[serde(rename = "layers")]
+    layers: Arc<Layers>,
     #[serde(skip)]
     render_components: SecondaryMap<StrokeKey, RenderComponent>,
     #[serde(skip)]
@@ -114,6 +122,7 @@ impl Default for StrokeStore {
             key_tree: KeyTree::default(),
 
             chrono_counter: 0,
+            layers: Arc::new(Layers::default()),
         }
     }
 }
@@ -132,6 +141,9 @@ impl StrokeStore {
         self.stroke_components = Arc::clone(&snapshot.stroke_components);
         self.chrono_components = Arc::clone(&snapshot.chrono_components);
         self.chrono_counter = snapshot.chrono_counter;
+        self.layers = Arc::clone(&snapshot.layers);
+        Arc::make_mut(&mut self.layers).sanitize();
+        self.repair_stroke_layers();
 
         self.update_geometry_for_strokes(&self.keys_unordered());
         self.rebuild_selection_components_slotmap();
@@ -159,6 +171,7 @@ impl StrokeStore {
             && Arc::ptr_eq(&self.trash_components, &history_entry.trash_components)
             && Arc::ptr_eq(&self.chrono_components, &history_entry.chrono_components)
             && self.chrono_counter == history_entry.chrono_counter
+            && Arc::ptr_eq(&self.layers, &history_entry.layers)
     }
 
     /// Create a history entry from the current state.
@@ -168,6 +181,7 @@ impl StrokeStore {
             trash_components: Arc::clone(&self.trash_components),
             chrono_components: Arc::clone(&self.chrono_components),
             chrono_counter: self.chrono_counter,
+            layers: Arc::clone(&self.layers),
         }
     }
 
@@ -177,6 +191,7 @@ impl StrokeStore {
         self.trash_components = Arc::clone(&history_entry.trash_components);
         self.chrono_components = Arc::clone(&history_entry.chrono_components);
         self.chrono_counter = history_entry.chrono_counter;
+        self.layers = Arc::clone(&history_entry.layers);
 
         // Since we don't store the rtree in the history, we need to rebuild it.
         self.rebuild_rtree();
@@ -320,7 +335,14 @@ impl StrokeStore {
         layer: Option<StrokeLayer>,
     ) -> StrokeKey {
         let bounds = stroke.bounds();
-        let layer = layer.unwrap_or_else(|| stroke.extract_default_layer());
+        // Strokes for a user layer go to the given layer when it exists, else to the active layer.
+        let layer = match layer.unwrap_or_else(|| stroke.extract_default_layer()) {
+            StrokeLayer::UserLayer(id) if layer.is_some() && self.layers.get(id).is_some() => {
+                StrokeLayer::UserLayer(id)
+            }
+            StrokeLayer::UserLayer(_) => StrokeLayer::UserLayer(self.layer_for_new_stroke()),
+            other => other,
+        };
 
         let key = Arc::make_mut(&mut self.stroke_components).insert(Arc::new(stroke));
         self.key_tree.insert_with_key(key, bounds);

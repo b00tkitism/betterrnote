@@ -219,8 +219,24 @@ impl Engine {
         self.draw_format_borders_to_gtk_snapshot(snapshot)?;
 
         // bottom image in blend (regular content)
-        for &key in non_highlighter_keys.iter() {
-            self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+        // Consecutive strokes of the same layer are drawn as a group, so the layer opacity applies to it as a whole.
+        for group in non_highlighter_keys
+            .chunk_by(|&a, &b| self.store.user_layer_of(a) == self.store.user_layer_of(b))
+        {
+            let opacity = self.store.layer_opacity_of(group[0]);
+            if opacity <= 0.0 {
+                continue;
+            }
+            let translucent = opacity < 1.0;
+            if translucent {
+                snapshot.push_opacity(opacity);
+            }
+            for &key in group {
+                self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+            }
+            if translucent {
+                snapshot.pop();
+            }
         }
 
         // top image in blend (highlighter layer)

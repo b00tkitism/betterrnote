@@ -104,6 +104,7 @@ mod imp {
             RnColorSetter::static_type();
             RnColorPad::static_type();
             RnCanvasMenu::static_type();
+            crate::RnLayersMenu::static_type();
             RnSettingsPanel::static_type();
             RnAppMenu::static_type();
             RnMainHeader::static_type();

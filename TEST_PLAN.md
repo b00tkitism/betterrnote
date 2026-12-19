@@ -25,6 +25,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Engine: benchmarks | `rnote-engine/src/tests/bench.rs` | 4 (ignored) | see PERFORMANCE.md |
 | Engine: stacking order | `rnote-engine/src/tests/z_order.rs` | 7 | drawing order; to front/back; several strokes keep their relative order; forward/backward step over overlapping strokes; step without overlap; undo/redo and save/load; nothing selected |
 | Engine: camera rotation | `rnote-engine/src/tests/camera_rotation.rs` | 3 | rotation about a pivot keeps it fixed; snapping; rotation survives an `.rnote` round trip |
+| Engine: layers | `rnote-engine/src/tests/layers.rs` | 14 | one layer by default; strokes go to the active layer; layer order decides stacking; hidden layers are not drawn, selected or erased; locked layers are drawn but not selected, erased or split; drawing never lands on a hidden or locked layer; removing a layer (not the last); merge down keeps stacking; duplicate; move selection to a layer; select layer contents; undo/redo of layer changes; opacity clamping and slider drags as one undo step; save/load; older files get a single layer |
 
 ## Planned categories (from the specification)
 
@@ -37,6 +38,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 - Windows 10 19045: the app starts after `meson install` (launch check, 15 s, no errors apart from upstream GTK min-size warnings).
 - Drawing with the Smoothed builder has not yet been checked by hand on a device. **Not verified.**
 - Two-finger rotation has not been tried on a touchscreen (none available). **Not verified.**
+- The layers panel (header bar) has been built and the app starts with it, but its buttons, rename field and opacity slider have not been clicked through. Layer opacity on screen has not been looked at. **Not verified.**
 - Pen tilt has not been read from a real pen (none available); only the storage and file path are tested. **Not verified.**
 - Windows 10 19045, after the repeat-node background change: a screenshot of a new document shows the dot pattern rendered and aligned. Extreme zoom levels (2 %, 6400 %) have not been looked at. **Not verified.**
 

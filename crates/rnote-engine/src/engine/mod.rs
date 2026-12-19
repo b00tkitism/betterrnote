@@ -23,7 +23,7 @@ use crate::document::Layout;
 use crate::pens::PenMode;
 use crate::pens::{Pen, PenStyle};
 use crate::store::render_comp::{self, RenderCompState};
-use crate::store::{StrokeKey, ZOrderChange};
+use crate::store::{LayerId, StrokeKey, ZOrderChange};
 use crate::strokes::content::GeneratedContentImages;
 use crate::strokes::textstroke::{TextAttribute, TextStyle};
 use crate::{Camera, Document, PenHolder, StrokeStore};
@@ -337,6 +337,7 @@ impl Engine {
             stroke_components: Arc::clone(&store_history_entry.stroke_components),
             chrono_components: Arc::clone(&store_history_entry.chrono_components),
             chrono_counter: store_history_entry.chrono_counter,
+            layers: Arc::clone(&store_history_entry.layers),
         }
     }
 
@@ -820,6 +821,124 @@ impl Engine {
             | self.doc_resize_autoexpand()
             | self.record(Instant::now())
             | self.update_rendering_current_viewport()
+    }
+
+    /// The user layers of the document, from the bottom to the top.
+    pub fn layers(&self) -> &crate::store::Layers {
+        self.store.layers()
+    }
+
+    /// Finishes a change of the layers: records it in the history and updates what depends on it.
+    fn layers_changed(&mut self, changed: bool) -> WidgetFlags {
+        if !changed {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = self.current_pen_update_state()
+            | self.record(Instant::now())
+            | self.update_rendering_current_viewport();
+        widget_flags.store_modified = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
+    /// Makes a layer the one new strokes are drawn on. This is not recorded in the history on its own.
+    pub fn layer_set_active(&mut self, id: LayerId) -> WidgetFlags {
+        let mut widget_flags = WidgetFlags::default();
+        if self.store.set_active_layer(id) {
+            widget_flags.store_modified = true;
+        }
+        widget_flags
+    }
+
+    /// Adds a layer above the active one and makes it the active layer.
+    pub fn layer_add(&mut self) -> WidgetFlags {
+        self.store.add_layer(None);
+        self.layers_changed(true)
+    }
+
+    pub fn layer_rename(&mut self, id: LayerId, name: &str) -> WidgetFlags {
+        let changed = self.store.rename_layer(id, name);
+        self.layers_changed(changed)
+    }
+
+    pub fn layer_set_visible(&mut self, id: LayerId, visible: bool) -> WidgetFlags {
+        let changed = self.store.set_layer_visible(id, visible);
+        self.layers_changed(changed)
+    }
+
+    pub fn layer_set_locked(&mut self, id: LayerId, locked: bool) -> WidgetFlags {
+        let changed = self.store.set_layer_locked(id, locked);
+        self.layers_changed(changed)
+    }
+
+    /// Sets the opacity of a layer.
+    ///
+    /// When `coalesce` is true, the change is merged into the latest history entry (e.g. while a slider is dragged).
+    pub fn layer_set_opacity(&mut self, id: LayerId, opacity: f64, coalesce: bool) -> WidgetFlags {
+        if !self.store.set_layer_opacity(id, opacity) {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = if coalesce {
+            self.update_latest_history_entry(Instant::now())
+        } else {
+            self.record(Instant::now())
+        };
+        widget_flags.store_modified = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
+    /// Moves a layer to the given position in the stack, 0 is the bottom.
+    pub fn layer_move(&mut self, id: LayerId, position: usize) -> WidgetFlags {
+        let changed = self.store.move_layer(id, position);
+        self.layers_changed(changed)
+    }
+
+    /// Removes a layer with its strokes. The last layer can not be removed.
+    pub fn layer_remove(&mut self, id: LayerId) -> WidgetFlags {
+        let changed = self.store.remove_layer(id);
+        self.layers_changed(changed) | self.doc_resize_autoexpand()
+    }
+
+    /// Merges a layer into the one below it.
+    pub fn layer_merge_down(&mut self, id: LayerId) -> WidgetFlags {
+        let changed = self.store.merge_layer_down(id).is_some();
+        self.layers_changed(changed)
+    }
+
+    /// Duplicates a layer with its strokes.
+    pub fn layer_duplicate(&mut self, id: LayerId) -> WidgetFlags {
+        let changed = self.store.duplicate_layer(id).is_some();
+        self.layers_changed(changed)
+    }
+
+    /// Selects all strokes of a layer, replacing the current selection.
+    pub fn layer_select_contents(&mut self, id: LayerId) -> WidgetFlags {
+        let widget_flags = self.change_pen_style(PenStyle::Selector);
+        self.store
+            .set_selected_keys(&self.store.selection_keys_as_rendered(), false);
+        self.store
+            .set_selected_keys(&self.store.keys_on_layer(id), true);
+        widget_flags
+            | self.current_pen_update_state()
+            | self.record(Instant::now())
+            | self.update_rendering_current_viewport()
+    }
+
+    /// Moves the selected strokes onto a layer.
+    pub fn layer_move_selection_to(&mut self, id: LayerId) -> WidgetFlags {
+        let selection_keys = self.store.selection_keys_as_rendered();
+        let moved = self.store.move_strokes_to_layer(&selection_keys, id);
+        // Strokes moved onto a locked or hidden layer can not stay selected.
+        if self
+            .store
+            .layers()
+            .get(id)
+            .is_some_and(|l| !l.accepts_strokes())
+        {
+            self.store.set_selected_keys(&moved, false);
+        }
+        self.layers_changed(!moved.is_empty())
     }
 
     /// Changes the stacking order of the selected strokes within their layer.

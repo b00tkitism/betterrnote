@@ -76,7 +76,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | INP-003 | Eraser-end detection | IMPLEMENTED (upstream) | `DeviceToolType::Eraser` → `PenMode::Eraser` | none | P0 | |
 | INP-004 | Barrel buttons / shortcuts | IMPLEMENTED (upstream) | `pens/shortcuts.rs` | more actions (smoothness ±, undo) as in reference (`secondaryButtonActionSmoothness` etc.) | P1 | |
 | INP-005 | Touch drawing toggle / finger navigation | IMPLEMENTED (upstream) | `touch-drawing` setting | none | P1 | |
-| INP-006 | Tilt / azimuth reading | NOT_STARTED | — | read `AxisUse::Xtilt/Ytilt` | P1 | Values in `Element`, capability-detected |
+| INP-006 | Tilt / azimuth reading | IMPLEMENTED | GDK `Xtilt`/`Ytilt` read in `canvas/input.rs`, rotated into canvas space, stored in `Element` and saved. Storage and file path are tested; not read from a real pen | brushes that use tilt | P1 | Values in `Element`, capability-detected |
 | INP-007 | Hover preview | PARTIAL | `PenEvent::Proximity` handled | brush outline preview | P2 | |
 | INP-008 | Two-finger undo / three-finger redo | NOT_STARTED | two-finger long-press shortcut exists | tap gesture recognizers (reference `MultiFingerTapGesture`) | P1 | |
 | INP-009 | Palm rejection, touch suppression while pen | PARTIAL | `reject_pointer_input` | suppress touch for N ms after pen contact | P1 | |
@@ -144,10 +144,10 @@ The completion percentages at the end are counted from the rows of this table; t
 
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| LAY-001 | User layers create/delete/rename/reorder | NOT_STARTED | `StrokeLayer::UserLayer(u32)` exists but only `UserLayer(0)` used | layer model in document, UI panel | P0 | Unlimited layers persisted; undoable |
-| LAY-002 | Visibility / lock / opacity | NOT_STARTED | — | respected by draw/select/erase/export | P0 | |
+| LAY-001 | User layers create/delete/rename/reorder | TESTED | `store::Layers` (id, name, order, active layer) saved in the document and in every history entry; strokes map to it through `StrokeLayer::UserLayer(id)`; layers panel in the header bar. 14 engine tests; the panel has not been tried by hand | drag-to-reorder, layer thumbnails | P0 | Unlimited layers persisted; undoable |
+| LAY-002 | Visibility / lock / opacity | TESTED | hidden layers are skipped by drawing, selection, eraser and export; locked layers are drawn but can not be selected or erased; opacity applies to the layer as a group on screen and in export. Drawing never lands on a hidden or locked layer | — | P0 | |
 | LAY-003 | Auto layering by brush type | PARTIAL | marker → Highlighter layer | reference "automatic layering" | P2 | |
-| LAY-004 | Merge / duplicate / thumbnails / blend modes | NOT_STARTED | — | | P2 | |
+| LAY-004 | Merge / duplicate / thumbnails / blend modes | PARTIAL | merge down, duplicate, select layer contents and move selection to layer are implemented and tested (the reference menu: Duplicate, Delete, MergeLayer, SelectLayerContents) | thumbnails, blend modes | P2 | |
 
 ## 11. Precision
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 63 (21 compose, 42 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 77 (21 compose, 56 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -243,13 +243,13 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Canvas | 16 | 8 | 5 | 50 % |
 | Rendering | 12 | 5 | 4 | 42 % |
 | Stroke model | 9 | 4 | 4 | 44 % |
-| Input | 12 | 5 | 4 | 42 % |
+| Input | 12 | 6 | 4 | 50 % |
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 2 | 0 | 40 % |
 | Transformations | 7 | 3 | 0 | 43 % |
 | Nudge/Slice/Eraser/Masks | 5 | 1 | 1 | 20 % |
-| Layers | 4 | 0 | 1 | 0 % |
+| Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 3 | 1 | 38 % |
 | Measurement | 2 | 0 | 1 | 0 % |
 | Colour | 4 | 1 | 2 | 25 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **53** | **30** | **43 %** |
+| **All** | **124** | **56** | **31** | **45 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

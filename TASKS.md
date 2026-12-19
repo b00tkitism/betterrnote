@@ -15,3 +15,5 @@ The highest-priority unblocked task comes first.
 | T-008 | History and file round-trip tests | TST-001 | TESTED (undo/redo, redo discard, trash undo, round trip, corrupt/truncated files, six older-format files) |
 | T-009 | Benchmark harness (stroke generation, rendering, load/save) | PERF-001 | IMPLEMENTED (first results recorded; 100k-stroke run still to do) |
 | T-010 | Smoothness increase/decrease shortcuts | SMO-005 | IMPLEMENTED (unit-tested config step; shortcut not tried by hand) |
+| T-011 | Stacking order of the selection | SEL | TESTED |
+| T-012 | User layers: model, engine operations, rendering/export, panel | LAY-001, LAY-002, LAY-004 | TESTED in the engine (14 tests); panel IMPLEMENTED, not tried by hand. Open: drag-to-reorder, thumbnails, blend modes, automatic layering mode |

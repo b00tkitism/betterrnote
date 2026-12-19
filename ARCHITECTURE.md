@@ -35,11 +35,22 @@ New crates are only added when a boundary is clearly needed, for example to make
   - An element is final once its whole kernel window lies inside the input received so far, so committed output never changes.
 - Cost per input event is O(window · log n), where window = 2·ceil(3σ/d) + 1.
 
+## Camera rotation (CAN-006, implemented)
+
+- `Camera::rotation` (radians, normalised to (−π, π]) is saved with the view. `transform()` is rotation about the viewport centre · translate(−offset) · scale.
+- `viewport()`, `transform_bounds()` and `transform_inv_bounds()` return the AABB of the rotated rectangle, which is what culling uses.
+- The GTK snapshot transform, pan deltas, the zoom focal point and pen tilt all go through the full transform.
+- Known gaps: offset clamping in fixed-size layouts ignores the rotation, and cached stroke bitmaps are resampled while rotated.
+
+## Layers (LAY-001/002, implemented)
+
+- `store::Layers` is an ordered list of `Layer { id, name, visible, locked, opacity }` (bottom to top) plus the active layer and the next free id. It lives in `StrokeStore` behind an `Arc`, is part of every `HistoryEntry` and of `EngineSnapshot` (serde default, so older files get one layer with id 0, which is where their strokes already are).
+- A stroke refers to its layer by id through `ChronoComponent.layer = StrokeLayer::UserLayer(id)`. Ids never change, so reordering layers touches no stroke. `keys_sorted_chrono` maps the id to the layer's position when sorting. Images, document content and the highlighter keep their fixed automatic layers.
+- `insert_stroke` puts strokes for a user layer on the active layer, or the topmost layer that accepts strokes, or a new layer if none does.
+- `stroke_keys_as_rendered*` skip hidden layers, which covers drawing, selection, erasing and export in one place. `set_selected` and the eraser refuse locked layers.
+- Opacity is applied per run of consecutive strokes of one layer: `push_opacity` on screen, `push_group`/`paint_with_alpha` in Cairo export. Highlighter strokes are outside user layers and are not affected.
+- Loading runs `Layers::sanitize` and `repair_stroke_layers`, so a damaged file can't leave strokes on a layer that doesn't exist.
+
 ## Planned changes (see IMPLEMENTATION_PLAN.md)
 
 - **Raw input on strokes (STR-002):** `BrushStroke` gets an optional `raw: Vec<Element>` (serde default), so smoothing and brushes can be recomputed later. This needs a file-format migration entry in `fileformats/rnoteformat`.
-- **Camera rotation (CAN-006):**
-  - `Camera` gains `rotation: f64`; `transform()` becomes translate · rotate · scale.
-  - `viewport()` returns the AABB of the rotated view rectangle, used for culling.
-  - The GTK snapshot transform and input mapping use the full affine transform.
-- **Layers (LAY-001):** a document-level layer list (id, name, visible, locked, opacity, blend). `ChronoComponent.layer` maps strokes to layers, and draw, hit-test and export filter on visibility and lock.

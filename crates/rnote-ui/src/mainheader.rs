@@ -1,5 +1,7 @@
 // Imports
-use crate::{appmenu::RnAppMenu, appwindow::RnAppWindow, canvasmenu::RnCanvasMenu};
+use crate::{
+    appmenu::RnAppMenu, appwindow::RnAppWindow, canvasmenu::RnCanvasMenu, layersmenu::RnLayersMenu,
+};
 use gtk4::{
     CompositeTemplate, Label, ToggleButton, Widget, glib, prelude::*, subclass::prelude::*,
 };
@@ -20,6 +22,8 @@ mod imp {
         pub(crate) left_sidebar_reveal_toggle: TemplateChild<ToggleButton>,
         #[template_child]
         pub(crate) right_sidebar_reveal_toggle: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(crate) layersmenu: TemplateChild<RnLayersMenu>,
         #[template_child]
         pub(crate) canvasmenu: TemplateChild<RnCanvasMenu>,
         #[template_child]
@@ -97,6 +101,10 @@ impl RnMainHeader {
         self.imp().canvasmenu.get()
     }
 
+    pub(crate) fn layersmenu(&self) -> RnLayersMenu {
+        self.imp().layersmenu.get()
+    }
+
     pub(crate) fn appmenu(&self) -> RnAppMenu {
         self.imp().appmenu.get()
     }
@@ -105,6 +113,7 @@ impl RnMainHeader {
         let imp = self.imp();
 
         imp.canvasmenu.get().init(appwindow);
+        imp.layersmenu.get().init(appwindow);
         imp.appmenu.get().init(appwindow);
     }
 }

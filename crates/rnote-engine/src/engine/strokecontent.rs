@@ -18,6 +18,13 @@ pub struct LayeredStroke {
     pub stroke: Arc<Stroke>,
     #[serde(rename = "layer")]
     pub layer: StrokeLayer,
+    /// The opacity of the layer the stroke is on.
+    #[serde(rename = "layer_opacity", default = "default_layer_opacity")]
+    pub layer_opacity: f64,
+}
+
+fn default_layer_opacity() -> f64 {
+    1.0
 }
 
 /// Stroke content.
@@ -229,18 +236,37 @@ impl StrokeContent {
         cairo_clip_bounds(cairo_cx, bounds);
 
         let image_bounds = self.image_bounds();
-        for stroke in self
+        let strokes = self
             .strokes
             .iter()
             .filter(|s| s.layer != StrokeLayer::Highlighter)
+            .collect::<Vec<_>>();
+        // Consecutive strokes of the same layer are drawn as a group, so that the layer opacity applies to the
+        // layer as a whole and overlapping strokes inside it do not show through each other.
+        for group in
+            strokes.chunk_by(|a, b| a.layer == b.layer && a.layer_opacity == b.layer_opacity)
         {
-            Self::draw_layered_stroke_to_cairo(
-                stroke,
-                &image_bounds,
-                cairo_cx,
-                image_scale,
-                optimize_printing,
-            )?;
+            let opacity = group[0].layer_opacity.clamp(0.0, 1.0);
+            if opacity <= 0.0 {
+                continue;
+            }
+            let translucent = opacity < 1.0;
+            if translucent {
+                cairo_cx.push_group();
+            }
+            for stroke in group {
+                Self::draw_layered_stroke_to_cairo(
+                    stroke,
+                    &image_bounds,
+                    cairo_cx,
+                    image_scale,
+                    optimize_printing,
+                )?;
+            }
+            if translucent {
+                cairo_cx.pop_group_to_source()?;
+                cairo_cx.paint_with_alpha(opacity)?;
+            }
         }
 
         cairo_cx.restore()?;

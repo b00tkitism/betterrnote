@@ -46,14 +46,17 @@ impl StrokeStore {
     }
 
     /// Set if the stroke is currently selected.
+    ///
+    /// Strokes on locked or hidden layers can not be selected.
     pub(crate) fn set_selected(&mut self, key: StrokeKey, selected: bool) {
+        let locked_or_hidden = self.layer_locked(key) || self.layer_hidden(key);
         if let Some(selection_comp) = Arc::make_mut(&mut self.selection_components)
             .get_mut(key)
             .map(Arc::make_mut)
         {
             // Selecting does not change the stacking order. It is only changed explicitly,
             // see `StrokeStore::change_z_order()`.
-            selection_comp.selected = selected;
+            selection_comp.selected = selected && !locked_or_hidden;
         }
     }
 
@@ -104,8 +107,10 @@ impl StrokeStore {
         let new_selected = old_selected
             .iter()
             .filter_map(|&old_key| {
+                // The duplicate stays on the layer of the original.
+                let layer = self.chrono_components.get(old_key).map(|c| c.layer);
                 let new_key =
-                    self.insert_stroke((**self.stroke_components.get(old_key)?).clone(), None);
+                    self.insert_stroke((**self.stroke_components.get(old_key)?).clone(), layer);
                 self.set_selected(new_key, true);
 
                 // duplicate and insert the render images of the old stroke to avoid flickering
