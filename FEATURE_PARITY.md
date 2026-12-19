@@ -1,0 +1,266 @@
+# Feature Parity Matrix — Rnote → Concepts Pro
+
+Baseline: upstream Rnote `8f2c599d1a8111b7b47cb4276012bb534309f3ab` (2026-12-17, "feat: add quickly accessible zoom buttons (#1924)").
+Reference: Concepts for Windows. The binaries `TopHatch.Concepts.dll` and `TopHatch.Concepts.Core.dll` (native C++ "FluidEngine", namespace `th::`) were inspected in IDA.
+The reference version string couldn't be read from the binary (IDA reports `binary_version: unknown`), so it still needs pinning (see TASKS.md T-000).
+iPadOS behaviour comes from the public manual at https://www.concepts.app/en/manual.
+Reference findings are summarised in [docs/reference/concepts-engine.md](docs/reference/concepts-engine.md).
+
+Status values: `NOT_STARTED`, `PARTIAL`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `VERIFIED`, `BLOCKED`.
+- **"Upstream"** marks functionality that already existed in Rnote at the baseline, with its status as audited.
+- **`TESTED`** means there are automated tests.
+- **`VERIFIED`** additionally requires manual verification on a device; nothing has reached it yet.
+- **Priority:** P0 = foundational, P1 = core parity, P2 = important, P3 = nice to have.
+- **Platforms:** "Desktop" = the platforms the GTK4 frontend runs on (Linux, Windows, macOS). Only Windows (MSYS2 UCRT64) has been built in this effort so far.
+
+The completion percentages at the end are counted from the rows of this table; they are not estimates.
+
+## 1. Canvas & camera
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| CAN-001 | Infinite canvas, all directions | IMPLEMENTED (upstream) | `document/layout.rs` `Layout::Infinite` | none | P0 | Strokes can be drawn at any coordinate; doc expands around content |
+| CAN-002 | Pan (unrestricted) | IMPLEMENTED (upstream) | `rnote-ui/src/canvaswrapper.rs` drag gestures, `camera.rs` | none | P0 | Pan in all directions with touch/mouse/trackpad |
+| CAN-003 | Smooth zoom, zoom to cursor/focal point | IMPLEMENTED (upstream) | `canvaswrapper.rs` ctrl+scroll, `GestureZoom`; `Camera::zoom_w_timeout` | review smoothness vs reference pinch | P0 | Zoom keeps the point under the cursor / pinch centre fixed |
+| CAN-004 | Configurable zoom limits / extreme zoom | PARTIAL | `Camera::ZOOM_MIN=0.2`, `ZOOM_MAX=6.0` hard-coded | make limits configurable, widen range, precision strategy (CAN-005) | P1 | Zoom 0.01..100 without visible jitter |
+| CAN-005 | Large-coordinate precision (floating origin) | NOT_STARTED | f64 doc coords; cairo uses f64 | measure jitter at 1e6..1e9; render relative to viewport origin | P2 | No visible jitter at 1e7 coordinates |
+| CAN-006 | Free canvas rotation | NOT_STARTED | `Camera::transform()` is translate*scale only | add rotation to camera, input mapping, rendering, culling (rotated viewport AABB), snapshot transform | P0 | Canvas rotates freely; drawing/selection/export unaffected (world coordinates) |
+| CAN-007 | Two-finger rotation, combined pan+zoom+rotate | NOT_STARTED | pinch ignores angle (`canvaswrapper.rs`) | use `GestureRotate`/angle delta, combine with zoom gesture | P0 | Simultaneous pan/zoom/rotate about gesture centroid |
+| CAN-008 | Reset rotation / reset zoom | PARTIAL | `zoom-reset` action exists | add `rotation-reset`, snap rotation near 0° (reference behaviour) | P1 | Actions reset camera state, undo not affected |
+| CAN-009 | Fit drawing / selection / artboard to viewport | PARTIAL | `zoom-fit-width` only | fit content bounds, selection bounds, artboard | P1 | Bounds fill viewport with margin |
+| CAN-010 | Saved viewports / bookmarks | NOT_STARTED | camera saved per document only | named bookmarks in document | P2 | Bookmarks persist in file, restore exact camera |
+| CAN-011 | Artboards (multiple, custom size, orientation) | PARTIAL | fixed-size pages (`Layout::FixedSize`) | artboard objects independent of layout, export per artboard | P1 | Create/resize/rotate artboards; export each |
+| CAN-012 | Canvas backgrounds, paper textures, transparent | PARTIAL | `document/background.rs` colour + pattern | paper textures (procedural), transparent export option exists | P2 | Choose colour/texture; export with/without |
+| CAN-013 | Fullscreen / distraction-free / presentation | PARTIAL | fullscreen action exists in UI | distraction-free hides all chrome; presentation mode | P2 | Toggle hides UI, canvas still usable |
+| CAN-014 | Persistent camera state | IMPLEMENTED (upstream) | `engine/snapshot.rs` camera | none | P1 | Reopen restores view |
+| CAN-015 | Smooth camera animations | NOT_STARTED | — | animated transitions for fit/reset | P3 | Transitions ≤ 250 ms, interruptible |
+| CAN-016 | High-DPI rendering | IMPLEMENTED (upstream) | `Camera::scale_factor`, `image_scale()` | verify fractional scaling on Windows | P1 | Crisp at 100/150/200 % |
+
+## 2. Rendering
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| REN-001 | Variable-width vector stroke rendering | IMPLEMENTED (upstream) | `rnote-compose/src/style/smooth`, piet-cairo | none | P0 | Pressure → width |
+| REN-002 | Per-stroke raster cache, regen on zoom | IMPLEMENTED (upstream) | `store/render_comp.rs`, `engine/mod.rs` | none | P0 | |
+| REN-003 | Viewport culling + spatial index | IMPLEMENTED (upstream) | `store/keytree.rs` (rstar) | must handle rotated viewport (CAN-006) | P0 | |
+| REN-004 | Background (threaded) rendering | IMPLEMENTED (upstream) | rayon tasks `regenerate_rendering_*_threaded` | none | P0 | |
+| REN-005 | Incremental rendering while drawing | IMPLEMENTED (upstream) | `append_rendering_last_segments` | none | P0 | |
+| REN-006 | GPU-accelerated stroke rendering (wgpu/Vello) | NOT_STARTED | GTK GSK renders cached textures | benchmark first (PERFORMANCE.md); evaluate Vello | P2 | Only after benchmark shows need |
+| REN-007 | Tile / multi-resolution caches, LOD | NOT_STARTED | per-stroke images only | evaluate after benchmarks | P2 | 100k-stroke benchmark ≥ 60 FPS pan |
+| REN-008 | Blend modes (stroke/layer) | PARTIAL | highlighter pass uses a separate blend | general blend modes per layer | P2 | Multiply/screen/etc. per layer, exported correctly |
+| REN-009 | Non-destructive masks | NOT_STARTED | — | see MSK-* | P2 | |
+| REN-010 | Brush textures (stamp/grain shaders) | PARTIAL | `style/textured` dot texture | stamp-based brush renderer (reference: `StampStrokeRenderer`, `PencilStrokeRenderer`, grain shader configs) | P1 | Pencil/charcoal look generated from stroke data |
+| REN-011 | Deterministic rendering | PARTIAL | textured style seeded (`seed`) | golden-image tests | P1 | Same input → identical pixels |
+| REN-012 | GPU device-loss recovery / software fallback | NOT_STARTED | GSK handles renderer choice (`env.rs` sets vulkan / dcomp) | document behaviour | P3 | |
+
+## 3. Editable stroke model
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| STR-001 | Unique stroke ID, drawing order | IMPLEMENTED (upstream) | slotmap `StrokeKey`, `ChronoComponent` | stable persistent IDs across save/load | P1 | |
+| STR-002 | Original input samples retained | NOT_STARTED | only processed path stored | store raw `Element`s (+ time) in `BrushStroke`, versioned format migration | P0 | Raw input survives save/load; re-smoothing reproducible |
+| STR-003 | Tilt, azimuth, velocity, timestamps per sample | NOT_STARTED | `Element {pos, pressure}` | extend `Element` (serde default), read GDK axes | P1 | Values round-trip through file |
+| STR-004 | Post-drawing brush / colour / width / opacity change | PARTIAL | selection colour change exists | width/opacity/brush replacement on selection | P1 | Undoable, preserves geometry |
+| STR-005 | Post-drawing smoothing change | NOT_STARTED | — | needs STR-002 + SMO-001 | P1 | Changing smoothness on selection regenerates path from raw input |
+| STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
+| STR-007 | Tapering, caps, joins | PARTIAL | `LineCap::{Straight, Rounded}` | taper start/end | P2 | |
+| STR-008 | Stroke splitting at exact intersection | PARTIAL | eraser split at segment boundaries | exact intersection split (SLC-001) | P1 | |
+| STR-009 | Stroke grouping | NOT_STARTED | — | group component | P2 | |
+
+## 4. Input (stylus/touch)
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| INP-001 | Mouse/touch/pen input, pressure | IMPLEMENTED (upstream) | `rnote-ui/src/canvas/input.rs` | none | P0 | |
+| INP-002 | Coalesced events | IMPLEMENTED (upstream) | `event.history()` | none | P0 | |
+| INP-003 | Eraser-end detection | IMPLEMENTED (upstream) | `DeviceToolType::Eraser` → `PenMode::Eraser` | none | P0 | |
+| INP-004 | Barrel buttons / shortcuts | IMPLEMENTED (upstream) | `pens/shortcuts.rs` | more actions (smoothness ±, undo) as in reference (`secondaryButtonActionSmoothness` etc.) | P1 | |
+| INP-005 | Touch drawing toggle / finger navigation | IMPLEMENTED (upstream) | `touch-drawing` setting | none | P1 | |
+| INP-006 | Tilt / azimuth reading | NOT_STARTED | — | read `AxisUse::Xtilt/Ytilt` | P1 | Values in `Element`, capability-detected |
+| INP-007 | Hover preview | PARTIAL | `PenEvent::Proximity` handled | brush outline preview | P2 | |
+| INP-008 | Two-finger undo / three-finger redo | NOT_STARTED | two-finger long-press shortcut exists | tap gesture recognizers (reference `MultiFingerTapGesture`) | P1 | |
+| INP-009 | Palm rejection, touch suppression while pen | PARTIAL | `reject_pointer_input` | suppress touch for N ms after pen contact | P1 | |
+| INP-010 | Predicted input / prediction correction | PARTIAL | `PenPathModeledBuilder` prediction (ink-stroke-modeler) | — | P2 | |
+| INP-011 | Long-press colour pick / selection | PARTIAL | long-press → context menu | configurable | P2 | |
+| INP-012 | Apple Pencil, S Pen, Surface, Wacom specifics | BLOCKED | — | needs device + platform frontends (PLAT-*) | P2 | Device testing required |
+
+## 5. Brush engine
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| BRU-001 | Pen (fixed/dynamic width) | IMPLEMENTED (upstream) | `BrushStyle::Solid` | — | P0 | |
+| BRU-002 | Marker / highlighter | IMPLEMENTED (upstream) | `BrushStyle::Marker` | — | P0 | |
+| BRU-003 | Textured (dots) | IMPLEMENTED (upstream) | `BrushStyle::Textured` | — | P1 | |
+| BRU-004 | Stamp-based natural brushes (pencil, charcoal, airbrush, watercolor…) | NOT_STARTED | — | stamp renderer + brush parameter model (size, flow, spacing, jitter, scatter, grain…) | P1 | Each brush deterministic from stroke data |
+| BRU-005 | Brush presets, categories, favourites, packs | NOT_STARTED | single config per style | preset model + serialization | P2 | |
+| BRU-006 | Fill tool / filled freehand shape | PARTIAL | shapes support fill; brush fill no | filled brush stroke | P2 | |
+| BRU-007 | Dotted / dashed strokes | PARTIAL | `LineStyle::Dotted` | dashed | P3 | |
+
+## 6. Smoothing & stabilization
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| SMO-001 | Adjustable 0–100 % smoothing (Gaussian, reference algorithm) | TESTED | **new**: `rnote-compose/src/penpath/smoothing.rs`, `builders/penpathsmoothedbuilder.rs`, `PenPathBuilderType::Smoothed`, `BrushConfig::smoothness`, UI row in `brushpage.ui` | manual tuning on device | P0 | σ = (1/(1−s)−1)·30 px / zoom; sample spacing min(5 px, σ); kernel ±3σ; endpoints kept; smoothness constant in screen space; stable prefix committed while drawing; high values → near-straight line |
+| SMO-002 | Real-time smoothing without lag | TESTED | incremental smoother commits elements > 3σ behind the pen; tail previewed | latency measurement (PERF-*) | P0 | Preview follows pen with no added latency |
+| SMO-003 | Post-drawing smoothing | NOT_STARTED | — | needs STR-002 | P1 | |
+| SMO-004 | Pressure smoothing | TESTED | pressure averaged by the same kernel | — | P1 | |
+| SMO-005 | Smoothness shortcuts (increase/decrease) | NOT_STARTED | — | reference has `shortcutActiveToolSmoothnessIncrement/Decrement` | P2 | |
+| SMO-006 | Visvalingam simplification | NOT_STARTED | — | reference has `VisvalingamSmoother` | P2 | |
+| SMO-007 | Physics/modeled smoothing | IMPLEMENTED (upstream) | `PenPathModeledBuilder` (ink-stroke-modeler) | — | P1 | |
+
+## 7. Selection
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| SEL-001 | Lasso / rectangle / single / intersecting-path | IMPLEMENTED (upstream) | `pens/selector/`, `SelectorStyle` | — | P0 | |
+| SEL-002 | Select all / deselect | IMPLEMENTED (upstream) | engine actions | — | P0 | |
+| SEL-003 | Invert selection, select by layer/brush/colour/type | NOT_STARTED | — | filters on store | P2 | |
+| SEL-004 | Additive/subtractive selection | NOT_STARTED | — | modifier-key handling | P2 | |
+| SEL-005 | Selection inspector / mixed properties | NOT_STARTED | — | UI panel | P2 | |
+
+## 8. Transformations
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| TRF-001 | Move / rotate / resize (aspect lock) | IMPLEMENTED (upstream) | `pens/selector/` `ModifyState` | — | P0 | |
+| TRF-002 | Copy / cut / paste / duplicate | IMPLEMENTED (upstream) | `engine/strokecontent.rs` | paste-in-place | P0 | |
+| TRF-003 | Flip H/V | NOT_STARTED | — | | P1 | |
+| TRF-004 | Numeric transform entry, skew | NOT_STARTED | — | | P2 | |
+| TRF-005 | Z-order (front/back/forward/backward) | NOT_STARTED | chrono order only | modify `ChronoComponent.t` | P1 | Undoable, persists |
+| TRF-006 | Align / distribute | NOT_STARTED | — | | P2 | |
+| TRF-007 | Group / ungroup | NOT_STARTED | — | | P2 | |
+
+## 9. Nudge, slice, eraser, masks
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| NUD-001 | Nudge tool (vector deformation) | NOT_STARTED | — | reference: `input-nudge-Tool`, `input-nudge-Adjustment` | P1 | Radius, strength, falloff; modifies geometry; undoable |
+| SLC-001 | Slice tool (exact path split) | NOT_STARTED | — | reference: `input-slice-Tool`, `SliceHighlightPoint` | P1 | Split at intersection, properties preserved |
+| ERS-001 | Whole-stroke eraser | IMPLEMENTED (upstream) | `EraserStyle::TrashCollidingStrokes` | — | P0 | |
+| ERS-002 | Partial eraser | PARTIAL | `SplitCollidingStrokes` at segment granularity | exact geometry | P1 | |
+| MSK-001 | Soft/hard masking eraser (non-destructive) | NOT_STARTED | — | mask component | P2 | |
+
+## 10. Layers
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| LAY-001 | User layers create/delete/rename/reorder | NOT_STARTED | `StrokeLayer::UserLayer(u32)` exists but only `UserLayer(0)` used | layer model in document, UI panel | P0 | Unlimited layers persisted; undoable |
+| LAY-002 | Visibility / lock / opacity | NOT_STARTED | — | respected by draw/select/erase/export | P0 | |
+| LAY-003 | Auto layering by brush type | PARTIAL | marker → Highlighter layer | reference "automatic layering" | P2 | |
+| LAY-004 | Merge / duplicate / thumbnails / blend modes | NOT_STARTED | — | | P2 | |
+
+## 11. Precision
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| PRC-001 | Shape tools (line, rect, ellipse, polyline, polygon, bezier, arrow) | IMPLEMENTED (upstream) | `rnote-compose/src/builders/` | rounded rect, triangle, arc | P1 | |
+| PRC-002 | Shape guides (draw along guide) | NOT_STARTED | — | reference: `input-*ShapeGuideDrawTool` | P1 | |
+| PRC-003 | Shape recognition | NOT_STARTED | — | reference: `Input/ShapeRecognition` | P2 | |
+| PRC-004 | Snap to grid | IMPLEMENTED (upstream) | `Document::snap_position` | — | P1 | |
+| PRC-005 | Snap to points/endpoints/angles/objects | NOT_STARTED | — | | P1 | |
+| PRC-006 | Grid types (square, dots, lines, isometric) | IMPLEMENTED (upstream) | `PatternStyle` | triangular grid | P1 | |
+| PRC-007 | Perspective grids (1/2/3-point) | NOT_STARTED | — | | P2 | |
+| PRC-008 | Grid spacing/colour/rotation/origin | PARTIAL | spacing, colour | rotation, origin, major/minor | P2 | |
+
+## 12. Measurement
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| MEA-001 | Drawing scale + units | PARTIAL | document format has physical units for pages | scale ratio, unit conversion | P2 | Measurements invariant to zoom/rotation |
+| MEA-002 | Live length/angle/area measurements | NOT_STARTED | — | reference: `MeasureElement`, `MeasurementLabel` | P2 | |
+
+## 13. Colour
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| COL-001 | Colour picker + alpha | IMPLEMENTED (upstream) | `rnote-ui/src/colorpicker/` + `gtk::ColorDialog` | — | P0 | |
+| COL-002 | Colour wheel, HSV/HSL/RGB/hex panel | PARTIAL | system dialog only | integrated wheel (reference `ColorWheelElement`) | P1 | |
+| COL-003 | Eyedropper | NOT_STARTED | — | sample rendered canvas | P1 | |
+| COL-004 | Palettes (create/edit/import/export) | PARTIAL | 9 setter slots | palette model | P2 | |
+
+## 14. Interface
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| UI-001 | Radial tool wheel | NOT_STARTED | sidebar UI | original design | P1 | All slots drive real engine state |
+| UI-002 | Light/dark/system theme | IMPLEMENTED (upstream) | libadwaita | — | P1 | |
+| UI-003 | Configurable shortcuts | PARTIAL | fixed GTK accelerators + pen shortcuts | | P2 | |
+| UI-004 | Status indicators (zoom/rotation/layer) | PARTIAL | zoom buttons | rotation, layer | P2 | |
+| UI-005 | Localization infrastructure | IMPLEMENTED (upstream) | gettext `po/` | — | P1 | |
+
+## 15. Object library, text, images
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| LIB-001 | Object library (save selection, insert, packs) | NOT_STARTED | — | | P2 | |
+| TXT-001 | Text objects (font, size, colour, multiline) | IMPLEMENTED (upstream) | `pens/typewriter`, `TextStroke` | rotation, callouts | P1 | |
+| IMG-001 | Bitmap/SVG/PDF import | IMPLEMENTED (upstream) | `engine/import.rs` | WebP | P1 | |
+| IMG-002 | Image opacity / crop / lock | NOT_STARTED | — | | P2 | |
+
+## 16. Import / export
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| IO-001 | Native format, versioned migrations | IMPLEMENTED (upstream) | `fileformats/rnoteformat/` | add raw-input fields with migration | P0 | Old files load unchanged |
+| IO-002 | Export SVG / PDF / PNG / JPEG | IMPLEMENTED (upstream) | `engine/export.rs` | DPI presets, transparent bg option | P1 | |
+| IO-003 | Xopp import/export | IMPLEMENTED (upstream) | `fileformats/xoppformat.rs` | — | P3 | |
+| IO-004 | PSD (layered) export | NOT_STARTED | — | needs LAY-001 | P2 | |
+| IO-005 | DXF export | NOT_STARTED | — | | P2 | |
+| IO-006 | Print | IMPLEMENTED (upstream) | `print-doc` action | actual-scale printing | P2 | |
+
+## 17. Documents / gallery
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| DOC-001 | Workspace browser, tabs, autosave | IMPLEMENTED (upstream) | `rnote-ui/src/workspacebrowser/` | — | P1 | |
+| DOC-002 | Thumbnail gallery | NOT_STARTED | CLI `thumbnail` command exists | gallery view | P2 | |
+| DOC-003 | Atomic writes / crash recovery | PARTIAL | to audit | atomic rename-on-save | P1 | |
+
+## 18. Undo/redo
+
+| ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
+|---|---|---|---|---|---|---|
+| HIS-001 | Undo/redo (structural sharing) | IMPLEMENTED (upstream) | `store/mod.rs` `HistoryEntry`, `HISTORY_MAX_LEN=100` | history tests | P0 | |
+| HIS-002 | Configurable history limit | NOT_STARTED | constant | setting | P3 | |
+
+## 19. Platforms, sync, performance, testing
+
+| ID | Feature | Status | Notes | Pri |
+|---|---|---|---|---|
+| PLAT-001 | Windows build (MSYS2 UCRT64) | IMPLEMENTED | built and launched on Windows 10 19045. Fixed `build-aux/cargo_build.py`, which called the shell utilities `env` and `cp`, so it runs on Windows | P0 |
+| PLAT-002 | Linux / macOS | IMPLEMENTED (upstream) | not rebuilt in this effort (no host available) | P0 |
+| PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
+| SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
+| PERF-001 | Benchmarks (stroke gen, render, load/save) | NOT_STARTED | see PERFORMANCE.md | P1 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 17 (14 compose, 3 engine) | P0 |
+
+## Completion by area (counted from the rows above)
+
+Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows marked BLOCKED count toward the total but not toward done.
+
+| Area | Rows | Done | Partial | % done |
+|---|---|---|---|---|
+| Canvas | 16 | 5 | 6 | 31 % |
+| Rendering | 12 | 5 | 3 | 42 % |
+| Stroke model | 9 | 1 | 4 | 11 % |
+| Input | 12 | 5 | 4 | 42 % |
+| Brushes | 7 | 3 | 2 | 43 % |
+| Smoothing | 7 | 4 | 0 | 57 % |
+| Selection | 5 | 2 | 0 | 40 % |
+| Transformations | 7 | 2 | 0 | 29 % |
+| Nudge/Slice/Eraser/Masks | 5 | 1 | 1 | 20 % |
+| Layers | 4 | 0 | 1 | 0 % |
+| Precision | 8 | 3 | 1 | 38 % |
+| Measurement | 2 | 0 | 1 | 0 % |
+| Colour | 4 | 1 | 2 | 25 % |
+| Interface | 5 | 2 | 2 | 40 % |
+| Library/Text/Images | 4 | 2 | 0 | 50 % |
+| Import/Export | 6 | 4 | 0 | 67 % |
+| Documents | 3 | 1 | 1 | 33 % |
+| Undo/redo | 2 | 1 | 0 | 50 % |
+| Platforms | 3 | 2 | 0 | 67 % |
+| Sync | 1 | 0 | 0 | 0 % |
+| Performance | 1 | 0 | 0 | 0 % |
+| Testing | 1 | 0 | 1 | 0 % |
+
+These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.
