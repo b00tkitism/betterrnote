@@ -231,7 +231,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-002 | Linux / macOS | IMPLEMENTED (upstream) | not rebuilt in this effort (no host available) | P0 |
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
-| PERF-001 | Benchmarks (stroke gen, render, load/save) | NOT_STARTED | see PERFORMANCE.md | P1 |
+| PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
 | TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 42 (14 compose, 28 engine) | P0 |
 
 ## Completion by area (counted from the rows above)
@@ -260,8 +260,8 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Undo/redo | 2 | 1 | 0 | 50 % |
 | Platforms | 3 | 2 | 0 | 67 % |
 | Sync | 1 | 0 | 0 | 0 % |
-| Performance | 1 | 0 | 0 | 0 % |
+| Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **51** | **29** | **41 %** |
+| **All** | **124** | **51** | **30** | **41 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

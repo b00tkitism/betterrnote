@@ -13,5 +13,5 @@ The highest-priority unblocked task comes first.
 | T-006 | Two-finger rotate gesture and reset rotation | CAN-007/008 | IMPLEMENTED (no touch device to test) |
 | T-007 | Trace where the GaussianParameter `scale` is set in the reference (confirm it is the zoom) | SMO-001 | PARTIAL: confirmed it is stored per stroke (matches `RawInput::zoom`); the writer is behind unresolved virtual calls |
 | T-008 | History and file round-trip tests | TST-001 | IN_PROGRESS (smoothing undo, raw-input and rotation file round trips done) |
-| T-009 | Benchmark harness (stroke generation, rendering, load/save) | PERF-001 | NOT_STARTED |
+| T-009 | Benchmark harness (stroke generation, rendering, load/save) | PERF-001 | IMPLEMENTED (first results recorded; 100k-stroke run still to do) |
 | T-010 | Smoothness increase/decrease shortcuts | SMO-005 | IMPLEMENTED (unit-tested config step; shortcut not tried by hand) |
