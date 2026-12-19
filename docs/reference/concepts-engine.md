@@ -150,3 +150,17 @@ Found in the Core DLL (strings only; no function was analysed):
 What we took from it: the model (stamps along the path with spacing, scatter, and size / opacity that follow the
 pressure, plus a grain). What we did not take: any code, texture or shader. Our tips are procedural, our stamps
 are vector shapes, and the spacing is constant, so that a path has the same stamps however it is drawn.
+
+## Masks (non-destructive erasers)
+
+Found in the Core DLL (strings only; no function was analysed):
+
+- Eraser brushes: `HardEraser`, `SoftEraser` (`BRUSH_ERASER`, `BRUSH_SOFT_ERASER`), with the settings
+  `eraserActionThickness`, `eraserActionOpacity`, `eraserActionSmoothness`.
+- Eraser strokes are stored like other strokes (`eraser_strokes`, `EraserStroke`, `HardEraserStroke`,
+  `SoftEraserStrokeRenderer`) and rendered into a mask per layer (`RenderCache - Eraser Mask`,
+  `layer (depth %zu) with eraser`).
+- Mask kinds `SoftMask`, `HardMask`; a command `clear-all-masks` ("Show Clear All Masks").
+
+What we took from it: erasing as strokes that mask their layer, hard and soft, with an opacity, and a command that
+removes all masks. Ours are ordinary brush strokes with a flag, so any brush can mask.

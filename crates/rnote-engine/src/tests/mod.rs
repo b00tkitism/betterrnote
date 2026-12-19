@@ -7,6 +7,7 @@ mod flip_and_fit;
 mod guides;
 mod history_and_files;
 mod layers;
+mod masks;
 mod measurements;
 mod nudge;
 mod saved_views_and_history_limit;

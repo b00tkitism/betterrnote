@@ -111,8 +111,9 @@ impl PenBehaviour for Brush {
                         .new_style_seeds();
 
                     let preview_style = Self::get_preview_style(&engine_view.as_im());
-                    let brushstroke =
-                        Stroke::BrushStroke(BrushStroke::new(element, preview_style.clone()));
+                    let mut brushstroke = BrushStroke::new(element, preview_style.clone());
+                    brushstroke.mask = engine_view.config.pens_config.brush_config.mask;
+                    let brushstroke = Stroke::BrushStroke(brushstroke);
 
                     // Strokes for a user layer go to the active layer.
                     let layer = engine_view
@@ -321,6 +322,7 @@ impl PenBehaviour for Brush {
                                 .pens_config
                                 .brush_config
                                 .shape_recognition
+                                && !brushstroke.mask
                                 && let Some(shape) = brushstroke.recognized_shape()
                             {
                                 *brushstroke = shape;
@@ -392,6 +394,11 @@ impl DrawableOnDoc for Brush {
                 preview_style,
                 ..
             } => {
+                // A mask is not drawn itself: the stroke in the store already hides what is under it.
+                if engine_view.config.pens_config.brush_config.mask {
+                    cx.restore().map_err(|e| anyhow::anyhow!("{e:?}"))?;
+                    return Ok(());
+                }
                 match engine_view.config.pens_config.brush_config.style {
                     BrushStyle::Marker => {
                         // Don't draw the marker, as the pen would render on top of other strokes, while the stroke itself would render underneath them.

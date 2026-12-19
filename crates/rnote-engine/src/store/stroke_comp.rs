@@ -807,7 +807,7 @@ impl StrokeStore {
         let bounds = Aabb::from_half_extents(pos, Vector2::splat(max_dist));
         self.stroke_keys_as_rendered_intersecting_bounds(bounds)
             .into_iter()
-            .filter(|key| !ignore.contains(key))
+            .filter(|&key| !ignore.contains(&key) && !self.is_mask(key))
             .flat_map(|key| self.key_points(key))
             .map(|point| (point, (point - pos).length()))
             .filter(|(_, dist)| *dist <= max_dist)
@@ -822,6 +822,7 @@ impl StrokeStore {
         self.stroke_hitboxes_contain_coord(viewport, pos)
             .into_iter()
             .rev()
+            .filter(|&key| !self.is_mask(key))
             .find_map(|key| match self.stroke_components.get(key)?.as_ref() {
                 Stroke::BrushStroke(BrushStroke { style, .. })
                 | Stroke::ShapeStroke(ShapeStroke { style, .. }) => style

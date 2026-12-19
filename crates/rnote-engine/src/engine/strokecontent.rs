@@ -97,22 +97,37 @@ impl StrokeContent {
         let bounds_loosened = bounds.loosened(margin);
 
         // The background and all strokes that are not on the highlighter layer.
-        let mut svg = Svg::gen_with_cairo(
-            |cairo_cx| {
-                self.draw_back_to_cairo(
-                    cairo_cx,
-                    draw_background,
-                    draw_pattern,
-                    optimize_printing,
-                    margin,
-                    1.0,
-                )
-            },
-            bounds_loosened,
-        )?;
+        let has_masks = self
+            .strokes
+            .iter()
+            .any(|s| s.layer != StrokeLayer::Highlighter && s.stroke.is_mask());
+        let mut svg = if has_masks {
+            self.gen_back_svg_with_masks(
+                draw_background,
+                draw_pattern,
+                optimize_printing,
+                margin,
+                bounds,
+            )?
+        } else {
+            let mut svg = Svg::gen_with_cairo(
+                |cairo_cx| {
+                    self.draw_back_to_cairo(
+                        cairo_cx,
+                        draw_background,
+                        draw_pattern,
+                        optimize_printing,
+                        margin,
+                        1.0,
+                    )
+                },
+                bounds_loosened,
+            )?;
 
-        svg.simplify()
-            .context("simplifying the non-highlighter Svg fragment failed")?;
+            svg.simplify()
+                .context("simplifying the non-highlighter Svg fragment failed")?;
+            svg
+        };
 
         let image_bounds = self.image_bounds();
         let highlighter_strokes = self
@@ -236,42 +251,196 @@ impl StrokeContent {
         cairo_clip_bounds(cairo_cx, bounds);
 
         let image_bounds = self.image_bounds();
-        let strokes = self
-            .strokes
-            .iter()
-            .filter(|s| s.layer != StrokeLayer::Highlighter)
-            .collect::<Vec<_>>();
-        // Consecutive strokes of the same layer are drawn as a group, so that the layer opacity applies to the
-        // layer as a whole and overlapping strokes inside it do not show through each other.
-        for group in
-            strokes.chunk_by(|a, b| a.layer == b.layer && a.layer_opacity == b.layer_opacity)
-        {
-            let opacity = group[0].layer_opacity.clamp(0.0, 1.0);
-            if opacity <= 0.0 {
-                continue;
-            }
-            let translucent = opacity < 1.0;
-            if translucent {
-                cairo_cx.push_group();
-            }
-            for stroke in group {
-                Self::draw_layered_stroke_to_cairo(
-                    stroke,
-                    &image_bounds,
-                    cairo_cx,
-                    image_scale,
-                    optimize_printing,
-                )?;
-            }
-            if translucent {
-                cairo_cx.pop_group_to_source()?;
-                cairo_cx.paint_with_alpha(opacity)?;
-            }
+        for group in self.back_groups() {
+            Self::draw_group_to_cairo(
+                &group,
+                &image_bounds,
+                cairo_cx,
+                image_scale,
+                optimize_printing,
+            )?;
         }
 
         cairo_cx.restore()?;
 
         Ok(())
+    }
+
+    /// The strokes that are not on the highlighter layer, in drawing order, as groups of strokes that follow each
+    /// other on the same layer.
+    fn back_groups(&self) -> Vec<Vec<&LayeredStroke>> {
+        let strokes = self
+            .strokes
+            .iter()
+            .filter(|s| s.layer != StrokeLayer::Highlighter)
+            .collect::<Vec<_>>();
+        strokes
+            .chunk_by(|a, b| a.layer == b.layer && a.layer_opacity == b.layer_opacity)
+            .map(|group| group.to_vec())
+            .collect()
+    }
+
+    /// Draws the strokes of a layer as a group, so that the layer opacity applies to the layer as a whole and
+    /// overlapping strokes inside it do not show through each other.
+    fn draw_group_to_cairo(
+        group: &[&LayeredStroke],
+        image_bounds: &[Aabb],
+        cairo_cx: &cairo::Context,
+        image_scale: f64,
+        optimize_printing: bool,
+    ) -> anyhow::Result<()> {
+        let Some(first) = group.first() else {
+            return Ok(());
+        };
+        let opacity = first.layer_opacity.clamp(0.0, 1.0);
+        if opacity <= 0.0 {
+            return Ok(());
+        }
+        // A layer with masks is drawn on its own as well: a mask only takes away from its layer.
+        let grouped = opacity < 1.0 || group.iter().any(|s| s.stroke.is_mask());
+        if grouped {
+            cairo_cx.push_group();
+        }
+        for stroke in group {
+            if stroke.stroke.is_mask() {
+                // Takes away from what is drawn so far, as much as the mask is opaque.
+                cairo_cx.save()?;
+                cairo_cx.set_operator(cairo::Operator::DestOut);
+                let res = stroke.stroke.draw_to_cairo(cairo_cx, image_scale);
+                cairo_cx.restore()?;
+                res?;
+            } else {
+                Self::draw_layered_stroke_to_cairo(
+                    stroke,
+                    image_bounds,
+                    cairo_cx,
+                    image_scale,
+                    optimize_printing,
+                )?;
+            }
+        }
+        if grouped {
+            cairo_cx.pop_group_to_source()?;
+            cairo_cx.paint_with_alpha(opacity)?;
+        }
+        Ok(())
+    }
+
+    /// The Svg of the background and of all strokes that are not on the highlighter layer, when there are masks.
+    ///
+    /// Cairo's Svg backend emulates the operator that masks are drawn with through filters that barely any Svg
+    /// renderer displays (the same as with the highlighter, see [`Self::gen_svg`]). Here every masked layer is put
+    /// together from Svg `<mask>` elements instead, which are widely supported.
+    fn gen_back_svg_with_masks(
+        &self,
+        draw_background: bool,
+        draw_pattern: bool,
+        optimize_printing: bool,
+        margin: f64,
+        bounds: Aabb,
+    ) -> anyhow::Result<Svg> {
+        use crate::engine::rendering::mask_runs;
+
+        let bounds_loosened = bounds.loosened(margin);
+        let image_bounds = self.image_bounds();
+        // A piece of the Svg, in the coordinate space of the whole.
+        let fragment = |draw: &dyn Fn(&cairo::Context) -> anyhow::Result<()>| {
+            let mut fragment = Svg::gen_with_cairo(
+                |cairo_cx| {
+                    cairo_cx.save()?;
+                    cairo_clip_bounds(cairo_cx, bounds);
+                    let res = draw(cairo_cx);
+                    cairo_cx.restore()?;
+                    res
+                },
+                bounds_loosened,
+            )?;
+            fragment
+                .simplify()
+                .context("simplifying a Svg fragment of a masked layer failed")?;
+            anyhow::Ok(fragment.svg_data)
+        };
+
+        // Only the background: no stroke is drawn here.
+        let mut svg = Svg::gen_with_cairo(
+            |cairo_cx| {
+                cairo_cx.save()?;
+                cairo_clip_bounds(cairo_cx, bounds_loosened);
+                let res = match &self.background {
+                    Some(background) if draw_background => background.draw_to_cairo(
+                        cairo_cx,
+                        bounds_loosened,
+                        draw_pattern,
+                        optimize_printing,
+                    ),
+                    _ => Ok(()),
+                };
+                cairo_cx.restore()?;
+                res
+            },
+            bounds_loosened,
+        )?;
+        svg.simplify()
+            .context("simplifying the background Svg fragment failed")?;
+
+        let extents = bounds_loosened.extents();
+        for group in self.back_groups() {
+            let opacity = group[0].layer_opacity.clamp(0.0, 1.0);
+            if opacity <= 0.0 {
+                continue;
+            }
+            let mut layer = String::new();
+            for run in mask_runs(&group, |s| s.stroke.is_mask()) {
+                if !run.masks.is_empty() {
+                    // Shown where the mask is white: everywhere but where the mask strokes are, in black.
+                    let masks = fragment(&|cairo_cx| {
+                        for stroke in &run.masks {
+                            let mut stroke = stroke.stroke.as_ref().clone();
+                            if let Stroke::BrushStroke(brushstroke) = &mut stroke
+                                && let Some(color) = brushstroke.style.stroke_color()
+                            {
+                                brushstroke.style.set_stroke_color(rnote_compose::Color {
+                                    r: 0.0,
+                                    g: 0.0,
+                                    b: 0.0,
+                                    a: color.a,
+                                });
+                            }
+                            stroke.draw_to_cairo(cairo_cx, 1.0)?;
+                        }
+                        Ok(())
+                    })?;
+                    let id = format!("mask{}", rnote_compose::utils::svg_random_id_prefix());
+                    let area = format!(
+                        "x=\"0\" y=\"0\" width=\"{:.3}\" height=\"{:.3}\"",
+                        extents[0], extents[1]
+                    );
+                    layer = format!(
+                        "<mask id=\"{id}\" maskUnits=\"userSpaceOnUse\" {area}>\
+                         <rect {area} fill=\"white\"/>{masks}</mask>\
+                         <g mask=\"url(#{id})\">{layer}</g>"
+                    );
+                }
+                if !run.content.is_empty() {
+                    layer.push_str(&fragment(&|cairo_cx| {
+                        for stroke in &run.content {
+                            Self::draw_layered_stroke_to_cairo(
+                                stroke,
+                                &image_bounds,
+                                cairo_cx,
+                                1.0,
+                                optimize_printing,
+                            )?;
+                        }
+                        Ok(())
+                    })?);
+                }
+            }
+            svg.svg_data
+                .push_str(&format!("\n<g opacity=\"{opacity:.3}\">{layer}</g>"));
+        }
+
+        Ok(svg)
     }
 
     // Draw a single LayeredStroke to a cairo context.

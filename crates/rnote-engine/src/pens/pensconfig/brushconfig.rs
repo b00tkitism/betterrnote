@@ -112,6 +112,9 @@ pub struct BrushConfig {
     /// Whether finished strokes that look like a line, triangle, rectangle or ellipse are replaced by that shape.
     #[serde(rename = "shape_recognition")]
     pub shape_recognition: bool,
+    /// Whether strokes are drawn as masks: they hide the ink on their layer instead of adding to it.
+    #[serde(rename = "mask")]
+    pub mask: bool,
     #[serde(rename = "style")]
     pub style: BrushStyle,
     #[serde(rename = "marker_options")]
@@ -133,6 +136,7 @@ impl Default for BrushConfig {
             builder_type: PenPathBuilderType::default(),
             smoothness: Self::SMOOTHNESS_DEFAULT,
             shape_recognition: false,
+            mask: false,
             style: BrushStyle::default(),
             marker_options: MarkerOptions::default(),
             solid_options: SolidOptions::default(),
@@ -174,6 +178,10 @@ impl BrushConfig {
     }
 
     pub(crate) fn layer_for_current_options(&self) -> StrokeLayer {
+        // Masks work on the layers of the user.
+        if self.mask {
+            return StrokeLayer::UserLayer(0);
+        }
         match &self.style {
             BrushStyle::Marker => StrokeLayer::Highlighter,
             BrushStyle::Solid | BrushStyle::Textured | BrushStyle::Stamp => {

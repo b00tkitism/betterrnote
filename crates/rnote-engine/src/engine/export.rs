@@ -440,6 +440,8 @@ impl Engine {
             .into_iter()
             .filter_map(|key| {
                 let (points, closed, color) = match self.store.get_stroke_ref(key)? {
+                    // A mask is no outline of the drawing.
+                    Stroke::BrushStroke(brushstroke) if brushstroke.mask => return None,
                     Stroke::BrushStroke(brushstroke) => (
                         brushstroke.path.flattened(),
                         false,

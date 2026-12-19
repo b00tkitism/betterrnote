@@ -56,6 +56,8 @@ mod imp {
         #[template_child]
         pub(crate) brush_shape_recognition_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
+        pub(crate) brush_mask_toggle: TemplateChild<ToggleButton>,
+        #[template_child]
         pub(crate) solidstyle_pressure_curves_row: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub(crate) solidstyle_pressure_min_row: TemplateChild<adw::SpinRow>,
@@ -576,6 +578,20 @@ impl RnBrushPage {
             }
         ));
 
+        // Masking
+        imp.brush_mask_toggle.connect_toggled(clone!(
+            #[weak]
+            appwindow,
+            move |toggle| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .mask = toggle.is_active();
+            }
+        ));
+
         // Shape recognition
         imp.brush_shape_recognition_row
             .connect_active_notify(clone!(
@@ -675,6 +691,7 @@ impl RnBrushPage {
             .set_value(brush_config.smoothness * 100.0);
         imp.brush_shape_recognition_row
             .set_active(brush_config.shape_recognition);
+        imp.brush_mask_toggle.set_active(brush_config.mask);
         imp.solidstyle_pressure_min_row
             .set_value(brush_config.solid_options.pressure_min * 100.0);
         imp.solidstyle_taper_start_row

@@ -148,7 +148,7 @@ impl NudgeTool {
                 Vector2::splat(tolerance),
             ))
             .into_iter()
-            .filter(|&key| !engine_view.store.layer_locked(key))
+            .filter(|&key| !engine_view.store.protected(key))
             .filter_map(|key| {
                 let Stroke::BrushStroke(brushstroke) = engine_view.store.get_stroke_ref(key)?
                 else {

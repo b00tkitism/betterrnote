@@ -74,6 +74,11 @@ pub struct BrushStroke {
     /// and skipped when absent so that documents without it stay byte-compatible with older versions.
     #[serde(default, rename = "raw_input", skip_serializing_if = "Option::is_none")]
     raw_input: Option<RawInput>,
+    /// Whether the stroke is a mask: it then is not drawn itself, but hides what was drawn before it on its layer.
+    ///
+    /// Nothing is deleted by a mask. Removing the mask brings the ink back.
+    #[serde(default, rename = "mask", skip_serializing_if = "std::ops::Not::not")]
+    pub mask: bool,
     // since the path can have many hitboxes, we store them here and update them when the stroke geometry changes
     #[serde(skip)]
     hitboxes: Vec<Aabb>,
@@ -507,6 +512,7 @@ impl BrushStroke {
             path,
             style,
             raw_input: None,
+            mask: false,
             hitboxes: vec![],
         };
         new_brushstroke.update_geometry();

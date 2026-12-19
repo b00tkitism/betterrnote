@@ -63,6 +63,15 @@
           </object>
         </child>
         <child>
+          <object class="GtkToggleButton" id="brush_mask_toggle">
+            <property name="tooltip_text" translatable="yes">Mask: Hide Ink Without Deleting It</property>
+            <property name="icon-name">pen-brush-mask-symbolic</property>
+            <style>
+              <class name="sidebar_action_button" />
+            </style>
+          </object>
+        </child>
+        <child>
           <object class="GtkMenuButton" id="brushconfig_menubutton">
             <property name="icon-name">settings-symbolic</property>
             <property name="hexpand">true</property>

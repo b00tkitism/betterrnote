@@ -63,7 +63,7 @@ impl StrokeStore {
     }
 
     fn set_selected_single(&mut self, key: StrokeKey, selected: bool) {
-        let locked_or_hidden = self.layer_locked(key) || self.layer_hidden(key);
+        let locked_or_hidden = self.protected(key) || self.layer_hidden(key);
         if let Some(selection_comp) = Arc::make_mut(&mut self.selection_components)
             .get_mut(key)
             .map(Arc::make_mut)

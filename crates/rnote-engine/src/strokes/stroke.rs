@@ -206,6 +206,11 @@ impl Transformable for Stroke {
 }
 
 impl Stroke {
+    /// Whether the stroke is a mask, see [`BrushStroke::mask`].
+    pub fn is_mask(&self) -> bool {
+        matches!(self, Stroke::BrushStroke(brushstroke) if brushstroke.mask)
+    }
+
     /// The default offset in surface coords when importing a stroke.
     pub const IMPORT_OFFSET_DEFAULT: Vector2 = Vector2::splat(32.);
 
@@ -455,6 +460,8 @@ impl Stroke {
 
     pub fn into_xopp(self, current_dpi: f64) -> Option<xoppformat::XoppStrokeType> {
         match self {
+            // The format has no masks, and a mask drawn as ink would be wrong.
+            Stroke::BrushStroke(brushstroke) if brushstroke.mask => None,
             Stroke::BrushStroke(brushstroke) => {
                 let (stroke_width, color): (f64, XoppColor) = match &brushstroke.style {
                     // Return early if color is None

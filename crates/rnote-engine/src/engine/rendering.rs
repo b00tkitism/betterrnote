@@ -231,8 +231,26 @@ impl Engine {
             if translucent {
                 snapshot.push_opacity(opacity);
             }
-            for &key in group {
-                self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+            let runs = mask_runs(group, |key| self.store.is_mask(key));
+            // A mask hides what was drawn before it on the layer, so the masks nest: the last one is the outermost.
+            for run in runs.iter().rev() {
+                if run.masks.is_empty() {
+                    continue;
+                }
+                snapshot.push_mask(gtk4::gsk::MaskMode::InvertedAlpha);
+                for &key in &run.masks {
+                    self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+                }
+                // The masks are done, what they are applied to follows.
+                snapshot.pop();
+            }
+            for run in &runs {
+                if !run.masks.is_empty() {
+                    snapshot.pop();
+                }
+                for &key in &run.content {
+                    self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+                }
             }
             if translucent {
                 snapshot.pop();
@@ -455,4 +473,85 @@ fn gen_origin_indicator_image(scale_factor: f64) -> anyhow::Result<Image> {
         bounds,
         scale_factor,
     )
+}
+
+/// A part of the strokes of a layer: masks, and the strokes that were drawn after them and before the next masks.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct MaskRun<K> {
+    /// Masks that follow each other. They hide the strokes of all runs before this one.
+    pub(crate) masks: Vec<K>,
+    /// The strokes that are drawn on top of what the masks left.
+    pub(crate) content: Vec<K>,
+}
+
+/// Divides the strokes of a layer, in drawing order, into runs. The first run has no masks.
+pub(crate) fn mask_runs<K: Copy>(keys: &[K], is_mask: impl Fn(K) -> bool) -> Vec<MaskRun<K>> {
+    let mut runs = vec![MaskRun {
+        masks: vec![],
+        content: vec![],
+    }];
+    for &key in keys {
+        let masked = is_mask(key);
+        let last_has_content = runs.last().is_some_and(|run| !run.content.is_empty());
+        if masked && (last_has_content || runs.len() == 1) {
+            runs.push(MaskRun {
+                masks: vec![key],
+                content: vec![],
+            });
+        } else if let Some(run) = runs.last_mut() {
+            if masked {
+                run.masks.push(key);
+            } else {
+                run.content.push(key);
+            }
+        }
+    }
+    runs
+}
+
+#[cfg(test)]
+mod mask_runs_tests {
+    use super::*;
+
+    fn runs(keys: &str) -> Vec<(String, String)> {
+        let keys: Vec<char> = keys.chars().collect();
+        mask_runs(&keys, |c| c.is_ascii_uppercase())
+            .into_iter()
+            .map(|run| (run.masks.iter().collect(), run.content.iter().collect()))
+            .collect()
+    }
+
+    fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+        expected
+            .iter()
+            .map(|(m, c)| (m.to_string(), c.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn strokes_are_divided_at_the_masks() {
+        // Capital letters are masks.
+        assert_eq!(runs("abc"), pairs(&[("", "abc")]));
+        assert_eq!(runs(""), pairs(&[("", "")]));
+        assert_eq!(runs("abMcd"), pairs(&[("", "ab"), ("M", "cd")]));
+        // Masks that follow each other are one run.
+        assert_eq!(runs("aMNbOc"), pairs(&[("", "a"), ("MN", "b"), ("O", "c")]));
+        // Masks at the start and at the end.
+        assert_eq!(runs("Mab"), pairs(&[("", ""), ("M", "ab")]));
+        assert_eq!(runs("abM"), pairs(&[("", "ab"), ("M", "")]));
+        assert_eq!(runs("MN"), pairs(&[("", ""), ("MN", "")]));
+    }
+
+    #[test]
+    fn every_stroke_is_in_exactly_one_run_and_the_order_is_kept() {
+        let keys: Vec<char> = "aBcDEfgHi".chars().collect();
+        let runs = mask_runs(&keys, |c| c.is_ascii_uppercase());
+        let flat: String = runs
+            .iter()
+            .flat_map(|run| run.masks.iter().chain(run.content.iter()))
+            .collect();
+        assert_eq!(flat, "aBcDEfgHi");
+        assert!(runs[0].masks.is_empty());
+        assert!(runs.iter().skip(1).all(|run| !run.masks.is_empty()));
+    }
 }

@@ -1454,6 +1454,25 @@ impl Engine {
             .bounds_for_strokes(&self.store.selection_keys_as_rendered())
     }
 
+    /// The number of masks that are shown.
+    pub fn mask_count(&self) -> usize {
+        self.store.mask_keys().len()
+    }
+
+    /// Removes all masks, which brings back the ink they hide. Can be undone.
+    pub fn clear_masks(&mut self) -> WidgetFlags {
+        if self.store.clear_masks().is_empty() {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = self.current_pen_update_state()
+            | self.doc_resize_autoexpand()
+            | self.record(Instant::now())
+            | self.update_rendering_current_viewport();
+        widget_flags.store_modified = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
     pub fn trash_selection(&mut self) -> WidgetFlags {
         let selection_keys = self.store.selection_keys_as_rendered();
         self.store.set_trashed_keys(&selection_keys, true);

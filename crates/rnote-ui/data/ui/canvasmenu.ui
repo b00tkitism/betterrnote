@@ -21,6 +21,10 @@
         </section>
         <section>
           <item>
+            <attribute name="label" translatable="yes">Clear All _Masks</attribute>
+            <attribute name="action">win.clear-masks</attribute>
+          </item>
+          <item>
             <attribute name="label" translatable="yes">_Snap Positions</attribute>
             <attribute name="toggle" />
             <attribute name="action">win.snap-positions</attribute>

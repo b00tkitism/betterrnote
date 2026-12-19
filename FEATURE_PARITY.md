@@ -48,7 +48,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | REN-006 | GPU-accelerated stroke rendering (wgpu/Vello) | NOT_STARTED | GTK GSK renders cached textures | benchmark first (PERFORMANCE.md); evaluate Vello | P2 | Only after benchmark shows need |
 | REN-007 | Tile / multi-resolution caches, LOD | PARTIAL | background pattern LOD (hidden below 6 px on screen) and a single repeat node | stroke LOD, evaluate after benchmarks | P2 | 100k-stroke benchmark ≥ 60 FPS pan |
 | REN-008 | Blend modes (stroke/layer) | PARTIAL | highlighter pass uses a separate blend | general blend modes per layer | P2 | Multiply/screen/etc. per layer, exported correctly |
-| REN-009 | Non-destructive masks | NOT_STARTED | — | see MSK-* | P2 | |
+| REN-009 | Non-destructive masks | PARTIAL | masks in the screen renderer, the cairo exports and the Svg export, see MSK-001 | see MSK-001; no performance measurement | P2 | |
 | REN-010 | Brush textures (stamp/grain shaders) | PARTIAL | `style/textured` dot texture (upstream); **new**: stamp renderer with procedural grain and soft tips (BRU-004) | grain textures locked to the paper (reference `lockGrainPosition`, `GrainTexture`), GPU shaders | P1 | Pencil/charcoal look generated from stroke data |
 | REN-011 | Deterministic rendering | PARTIAL | textured style seeded (`seed`) | golden-image tests | P1 | Same input → identical pixels |
 | REN-012 | GPU device-loss recovery / software fallback | NOT_STARTED | GSK handles renderer choice (`env.rs` sets vulkan / dcomp) | document behaviour | P3 | |
@@ -138,7 +138,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | SLC-001 | Slice tool (exact path split) | TESTED | Slice tool on the Tools page (`rnote_compose::penpath::slice`, `pens/tools/slice.rs`, `StrokeStore::slice_strokes`), modelled on the reference: each pen movement sweeps a capsule (radius = size/2) and crossed strokes are replaced by the remaining pieces, cut exactly where they enter and leave it (lines and Béziers). Pieces keep style, layer, stacking order, interpolated pressure and their part of the raw input. One cut is one undo step. Size 1–200 px. 7 + 10 tests; not tried by hand | the reference's cut-point highlights (fade after 0.3 s); shapes and text are not cut | P1 | Split at intersection, properties preserved |
 | ERS-001 | Whole-stroke eraser | IMPLEMENTED (upstream) | `EraserStyle::TrashCollidingStrokes` | — | P0 | |
 | ERS-002 | Partial eraser | TESTED | split mode cuts brush strokes exactly at the edge of the eraser (`slice_path_with_box`, stroke width taken into account); pieces keep raw input and stacking order. 2 tests | — | P1 | |
-| MSK-001 | Soft/hard masking eraser (non-destructive) | NOT_STARTED | — | mask component | P2 | |
+| MSK-001 | Soft/hard masking eraser (non-destructive) | PARTIAL | **new**: mask strokes (`BrushStroke::mask`): drawn with any brush when Mask is on (brush page), they hide the ink that was drawn before them on their layer and delete nothing. Hard masks with the solid brush, soft ones with the airbrush, partial ones through the opacity of the colour. `Engine::clear_masks` (canvas menu → Clear All Masks), undoable; saved with the file. Applied on screen (nested mask nodes), in PNG/PDF export (cairo) and in Svg export (`<mask>` elements). Follows the reference model (`eraser_strokes`, `HardEraser` / `SoftEraser`, `RenderCache - Eraser Mask`, `clear-all-masks`); own code. 10 tests incl. pixel checks of the export path; Svg checked by eye with librsvg. **The screen path was not tried by hand** | selecting, moving and deleting single masks; masks on the highlighter layer; masks are lost in Xopp export; many masks on one layer nest deeply on screen (not measured) | P2 | |
 
 ## 10. Layers
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 200 (50 compose, 150 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 210 (50 compose, 160 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -241,14 +241,14 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Area | Rows | Done | Partial | % done |
 |---|---|---|---|---|
 | Canvas | 16 | 9 | 5 | 56 % |
-| Rendering | 12 | 5 | 4 | 42 % |
+| Rendering | 12 | 5 | 5 | 42 % |
 | Stroke model | 9 | 7 | 2 | 78 % |
 | Input | 12 | 7 | 4 | 58 % |
 | Brushes | 7 | 3 | 4 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 4 | 0 | 80 % |
 | Transformations | 7 | 6 | 0 | 86 % |
-| Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
+| Nudge/Slice/Eraser/Masks | 5 | 4 | 1 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 4 | 3 | 50 % |
 | Measurement | 2 | 0 | 2 | 0 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **73** | **33** | **59 %** |
+| **All** | **124** | **73** | **35** | **59 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

@@ -87,7 +87,7 @@ impl StrokeStore {
 
         self.stroke_keys_as_rendered_intersecting_bounds(viewport)
             .into_iter()
-            .filter(|&key| !self.layer_locked(key))
+            .filter(|&key| !self.protected(key))
             .collect::<Vec<StrokeKey>>()
             .into_iter()
             .for_each(|key| {
@@ -135,7 +135,7 @@ impl StrokeStore {
         let mut changed = vec![];
 
         for key in self.stroke_keys_as_rendered_intersecting_bounds(bounds) {
-            if self.layer_locked(key) {
+            if self.protected(key) {
                 continue;
             }
             let Some(Stroke::BrushStroke(brushstroke)) =
@@ -196,7 +196,7 @@ impl StrokeStore {
         let new_strokes = self
             .stroke_keys_as_rendered_intersecting_bounds(viewport)
             .into_iter()
-            .filter(|&key| !self.layer_locked(key))
+            .filter(|&key| !self.protected(key))
             .collect::<Vec<StrokeKey>>()
             .into_iter()
             .flat_map(|key| {

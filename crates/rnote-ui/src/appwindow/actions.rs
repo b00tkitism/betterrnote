@@ -219,6 +219,22 @@ impl RnAppWindow {
             ));
             self.add_action(&action);
         }
+        // Masks
+        {
+            let action = gio::SimpleAction::new("clear-masks", None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let widget_flags = canvas.engine_mut().clear_masks();
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                }
+            ));
+            self.add_action(&action);
+        }
         // Saved views of the canvas
         {
             let refresh = |appwindow: &RnAppWindow| {

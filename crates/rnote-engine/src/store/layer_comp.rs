@@ -236,6 +236,43 @@ impl StrokeStore {
             .is_some_and(|l| l.locked)
     }
 
+    /// Whether the stroke is a mask, see [`crate::strokes::BrushStroke::mask`].
+    pub(crate) fn is_mask(&self, key: StrokeKey) -> bool {
+        self.stroke_components
+            .get(key)
+            .is_some_and(|stroke| stroke.is_mask())
+    }
+
+    /// Whether tools leave the stroke alone: it is on a locked layer, or it is a mask.
+    ///
+    /// Masks are not visible themselves. They are removed with [`Self::clear_masks`] or by undoing them.
+    pub(crate) fn protected(&self, key: StrokeKey) -> bool {
+        self.layer_locked(key) || self.is_mask(key)
+    }
+
+    /// The masks that are shown, in the order they were drawn.
+    pub(crate) fn mask_keys(&self) -> Vec<StrokeKey> {
+        self.stroke_keys_as_rendered()
+            .into_iter()
+            .filter(|&key| self.is_mask(key))
+            .collect()
+    }
+
+    /// Removes the masks, which brings back the ink they hide. On locked layers they stay.
+    ///
+    /// Returns the keys of the removed masks.
+    pub(crate) fn clear_masks(&mut self) -> Vec<StrokeKey> {
+        let keys: Vec<StrokeKey> = self
+            .mask_keys()
+            .into_iter()
+            .filter(|&key| !self.layer_locked(key))
+            .collect();
+        for &key in &keys {
+            self.set_trashed(key, true);
+        }
+        keys
+    }
+
     /// Whether the stroke is trashed or on a hidden layer: it then is not drawn and can not be interacted with.
     pub(crate) fn not_shown(&self, key: StrokeKey) -> bool {
         self.trashed(key).unwrap_or(false) || self.layer_hidden(key)
