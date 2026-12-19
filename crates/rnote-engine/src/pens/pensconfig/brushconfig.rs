@@ -134,6 +134,23 @@ impl BrushConfig {
     pub const SMOOTHNESS_MIN: f64 = 0.0;
     pub const SMOOTHNESS_MAX: f64 = 1.0;
     pub const SMOOTHNESS_DEFAULT: f64 = 0.25;
+    /// Step of the smoothness increase/decrease shortcuts.
+    pub const SMOOTHNESS_STEP: f64 = 0.1;
+
+    /// Steps the smoothness up (`steps > 0`) or down, clamped to the allowed range.
+    ///
+    /// Increasing the smoothness switches the brush to the smoothed builder, so that the change has an effect.
+    /// Returns the new smoothness.
+    pub fn step_smoothness(&mut self, steps: i32) -> f64 {
+        let stepped = self.smoothness + f64::from(steps) * Self::SMOOTHNESS_STEP;
+        // Round to the step grid, to not accumulate floating point errors.
+        let stepped = (stepped / Self::SMOOTHNESS_STEP).round() * Self::SMOOTHNESS_STEP;
+        self.smoothness = stepped.clamp(Self::SMOOTHNESS_MIN, Self::SMOOTHNESS_MAX);
+        if steps > 0 {
+            self.builder_type = PenPathBuilderType::Smoothed;
+        }
+        self.smoothness
+    }
 
     pub(crate) fn layer_for_current_options(&self) -> StrokeLayer {
         match &self.style {
@@ -166,5 +183,29 @@ impl BrushConfig {
                 Style::Textured(options)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn step_smoothness_clamps_and_enables_smoothing() {
+        let mut config = BrushConfig {
+            builder_type: PenPathBuilderType::Simple,
+            smoothness: 0.25,
+            ..Default::default()
+        };
+        assert!((config.step_smoothness(1) - 0.3).abs() < 1e-12);
+        assert_eq!(config.builder_type, PenPathBuilderType::Smoothed);
+        assert!((config.step_smoothness(-1) - 0.2).abs() < 1e-12);
+        assert_eq!(config.step_smoothness(100), BrushConfig::SMOOTHNESS_MAX);
+        assert_eq!(config.step_smoothness(-100), BrushConfig::SMOOTHNESS_MIN);
+
+        // Decreasing never changes the builder.
+        config.builder_type = PenPathBuilderType::Simple;
+        config.step_smoothness(-1);
+        assert_eq!(config.builder_type, PenPathBuilderType::Simple);
     }
 }

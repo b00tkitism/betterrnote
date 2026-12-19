@@ -10,6 +10,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - Smoothed brush strokes keep their **raw input** (the unsmoothed samples, the smoothness and the zoom they were drawn at). It is saved in `.rnote` files as an optional field, so older files and older versions are unaffected.
 - **Change the smoothness of selected strokes** after drawing, from a slider in the selector's popover. The path is regenerated from the raw input; it is undoable, and one drag of the slider is one undo step.
 - **Canvas rotation.** Rotate with two fingers together with pinch-zoom and pan; the rotation snaps to 0°/90°/180°/270° within 5°. Reset with *Reset Canvas Rotation* (Ctrl+Alt+0). Both rotation and snapping can be switched off in the canvas menu. The rotation is saved with the document view.
+- **Smoothness shortcuts**: Alt+] and Alt+[ change the brush smoothness in 10 % steps (increasing turns on Smoothed path modelling).
 - Unit tests for smoothing and the smoothed builder, and an engine-level brush integration test.
 - Engine tests for raw input, re-smoothing (including undo), eraser splitting, camera rotation and `.rnote` round trips.
 - Project documents: feature parity matrix, architecture, plan, tasks, test plan, performance, platform support, license compliance.

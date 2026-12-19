@@ -18,6 +18,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Brush integration | `rnote-engine/src/pens/brush.rs` | 1 | `Engine`, pen events, `Brush` with the Smoothed builder, the stored `BrushStroke` |
 | Camera | `rnote-engine/src/camera.rs` | 10 | upstream transform/viewport; angle normalisation; rotation keeps the viewport centre fixed; doc ↔ surface round trip and distance preservation under rotation; rotated viewport contains every visible corner; pan deltas follow the screen; focal-point pinning; snapping; serde with and without `rotation` |
 | Raw input on brush strokes | `rnote-engine/src/strokes/brushstroke.rs` | 8 | raw input set/validated, transformed with the stroke, re-smoothing, sub-stroke slicing |
+| Brush config | `rnote-engine/src/pens/pensconfig/brushconfig.rs` | 1 | smoothness step, clamping, builder switch only on increase |
 | Engine: smoothing | `rnote-engine/src/tests/smoothing.rs` | 5 | raw input kept by Smoothed only; selection re-smoothing is undoable; raw input survives an `.rnote` round trip; eraser split keeps raw slices |
 | Engine: camera rotation | `rnote-engine/src/tests/camera_rotation.rs` | 3 | rotation about a pivot keeps it fixed; snapping; rotation survives an `.rnote` round trip |
 

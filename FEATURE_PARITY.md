@@ -104,7 +104,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | SMO-002 | Real-time smoothing without lag | TESTED | incremental smoother commits elements > 3σ behind the pen; tail previewed | latency measurement (PERF-*) | P0 | Preview follows pen with no added latency |
 | SMO-003 | Post-drawing smoothing | TESTED | see STR-005; `BrushStroke::resmooth` | — | P1 | |
 | SMO-004 | Pressure smoothing | TESTED | pressure averaged by the same kernel | — | P1 | |
-| SMO-005 | Smoothness shortcuts (increase/decrease) | NOT_STARTED | — | reference has `shortcutActiveToolSmoothnessIncrement/Decrement` | P2 | |
+| SMO-005 | Smoothness shortcuts (increase/decrease) | IMPLEMENTED | **new**: `win.brush-smoothness-increase/decrease` (Alt+] / Alt+[), `BrushConfig::step_smoothness` (10 % steps; increasing switches to the Smoothed builder), toast with the new value. The reference has `ActiveToolSmoothnessIncrement/Decrement`; its step size was not found, 10 % is our choice | — | P2 | |
 | SMO-006 | Visvalingam simplification | NOT_STARTED | — | reference has `VisvalingamSmoother` | P2 | |
 | SMO-007 | Physics/modeled smoothing | IMPLEMENTED (upstream) | `PenPathModeledBuilder` (ink-stroke-modeler) | — | P1 | |
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | NOT_STARTED | see PERFORMANCE.md | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 41 (14 compose, 27 engine) | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 42 (14 compose, 28 engine) | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -245,7 +245,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Stroke model | 9 | 3 | 4 | 33 % |
 | Input | 12 | 5 | 4 | 42 % |
 | Brushes | 7 | 3 | 2 | 43 % |
-| Smoothing | 7 | 5 | 0 | 71 % |
+| Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 2 | 0 | 40 % |
 | Transformations | 7 | 2 | 0 | 29 % |
 | Nudge/Slice/Eraser/Masks | 5 | 1 | 1 | 20 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 0 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **50** | **28** | **40 %** |
+| **All** | **124** | **51** | **28** | **41 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

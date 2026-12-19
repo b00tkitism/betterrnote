@@ -19,7 +19,9 @@ use rnote_engine::pens::PenStyle;
 use rnote_engine::strokes::resize::{ImageSizeOption, Resize};
 use rnote_engine::strokes::textstroke::TextAttribute;
 use rnote_engine::{Camera, Engine};
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::str::FromStr;
 use std::time::Instant;
 use tracing::{debug, error};
@@ -71,6 +73,12 @@ impl RnAppWindow {
         self.add_action(&action_zoom_reset);
         let action_reset_canvas_rotation = gio::SimpleAction::new("reset-canvas-rotation", None);
         self.add_action(&action_reset_canvas_rotation);
+        let action_brush_smoothness_increase =
+            gio::SimpleAction::new("brush-smoothness-increase", None);
+        self.add_action(&action_brush_smoothness_increase);
+        let action_brush_smoothness_decrease =
+            gio::SimpleAction::new("brush-smoothness-decrease", None);
+        self.add_action(&action_brush_smoothness_decrease);
         let action_zoom_fit_width = gio::SimpleAction::new("zoom-fit-width", None);
         self.add_action(&action_zoom_fit_width);
         let action_zoom_real_width = gio::SimpleAction::new("zoom-real-width", None);
@@ -681,6 +689,42 @@ impl RnAppWindow {
             }
         ));
 
+        // Brush smoothness increase / decrease
+        let smoothness_toast: Rc<RefCell<Option<adw::Toast>>> = Rc::new(RefCell::new(None));
+        for (action, steps) in [
+            (&action_brush_smoothness_increase, 1),
+            (&action_brush_smoothness_decrease, -1),
+        ] {
+            action.connect_activate(clone!(
+                #[strong]
+                smoothness_toast,
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let smoothness = appwindow
+                        .engine_config()
+                        .write()
+                        .pens_config
+                        .brush_config
+                        .step_smoothness(steps);
+                    appwindow
+                        .overlays()
+                        .penssidebar()
+                        .brush_page()
+                        .refresh_ui(&appwindow);
+                    appwindow.overlays().dispatch_toast_text_singleton(
+                        &format!(
+                            "{} {:.0} %",
+                            gettext("Brush smoothness"),
+                            smoothness * 100.0
+                        ),
+                        Some(std::time::Duration::from_secs(2)),
+                        &mut smoothness_toast.borrow_mut(),
+                    );
+                }
+            ));
+        }
+
         // Reset canvas rotation
         action_reset_canvas_rotation.connect_activate(clone!(
             #[weak(rename_to=appwindow)]
@@ -1234,6 +1278,8 @@ impl RnAppWindow {
             "win.reset-canvas-rotation",
             &["<Ctrl><Alt>0", "<Ctrl><Alt>KP_0"],
         );
+        app.set_accels_for_action("win.brush-smoothness-increase", &["<Alt>bracketright"]);
+        app.set_accels_for_action("win.brush-smoothness-decrease", &["<Alt>bracketleft"]);
         app.set_accels_for_action("win.zoom-out", &["<Ctrl>minus", "<Ctrl>KP_Subtract"]);
         app.set_accels_for_action("win.import-file", &["<Ctrl><Shift>i"]);
         app.set_accels_for_action("win.undo", &["<Ctrl>z"]);
