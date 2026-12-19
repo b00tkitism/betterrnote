@@ -79,6 +79,50 @@ pub struct BrushStroke {
     hitboxes: Vec<Aabb>,
 }
 
+impl BrushStroke {
+    /// Grabs the stroke at the position on it nearest to `pos`, for nudging.
+    ///
+    /// Returns the distance of that position to `pos`, and the weights to pass to [`Self::nudge`].
+    /// `sigma` is the reach of the falloff along the stroke, in document coordinates.
+    pub(crate) fn nudge_grab(
+        &self,
+        pos: Vector2,
+        sigma: f64,
+    ) -> Option<(f64, crate::pens::tools::NudgeWeights)> {
+        use rnote_compose::penpath::nudge;
+
+        let anchors = self.path.anchors();
+        let (grab, dist) = nudge::nearest_on_polyline(&anchors, pos)?;
+        let path = nudge::pull_weights(&anchors, grab, sigma);
+        // The raw input is pulled at the place nearest to the one grabbed on the path, so that
+        // smoothing the stroke again later gives the nudged shape.
+        let raw = self
+            .raw_input
+            .as_ref()
+            .and_then(|raw| {
+                let points = raw.elements.iter().map(|e| e.pos).collect::<Vec<_>>();
+                let grabbed = anchors[(grab.floor() as usize).min(anchors.len() - 1)].lerp(
+                    anchors[(grab.ceil() as usize).min(anchors.len() - 1)],
+                    grab.fract(),
+                );
+                let (raw_grab, _) = nudge::nearest_on_polyline(&points, grabbed)?;
+                Some(nudge::pull_weights(&points, raw_grab, sigma))
+            })
+            .unwrap_or_default();
+        Some((dist, crate::pens::tools::NudgeWeights { path, raw }))
+    }
+
+    /// Moves every point of the stroke by its weight times `delta`. The geometry then needs to be updated.
+    pub(crate) fn nudge(&mut self, weights: &crate::pens::tools::NudgeWeights, delta: Vector2) {
+        self.path.displace_anchors(&weights.path, delta);
+        if let Some(raw) = &mut self.raw_input {
+            for (element, weight) in raw.elements.iter_mut().zip(&weights.raw) {
+                element.pos += delta * *weight;
+            }
+        }
+    }
+}
+
 impl Content for BrushStroke {
     fn gen_images(
         &self,

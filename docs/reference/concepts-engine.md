@@ -77,6 +77,19 @@ Deviations:
 - App DLL: selection commands `FlipHorizontally`, `FlipVertically` (buttons `btnFlipHorizontal`, `btnFlipVertical`); view commands `ZoomToFit`, `ZoomToSelection`. Core: settings keys `shortcutZoomToFit`, `shortcutZoomToSelection`.
 - Only the existence and names of the commands were taken. The pivot (selection centre), the 10 % margin and the key bindings are own choices; the reference's default keys are in its settings database, not in the binaries.
 
+## NUD-001: nudge tool (Core, `Input/Nudge`)
+
+Classes: `nudge::Tool`, `nudge::PullTool`, `nudge::PushTool`, `drawing::NudgeSettings`, `canvas::NudgeModel`.
+
+- **Start** (`sub_180938D30`): radius = tool size × 0.5; falloff parameter = radius / 0.3. A stroke is looked for under the pointer with a tolerance of 10 (15 for touch). Found → `PullTool`, not found → `PushTool`.
+- **Pull, weights** (`sub_180939AC0`, `sub_18093A7B0`, `sub_18093A680`): from the grabbed position (a fractional point index) the stroke is walked in both directions, accumulating distance along it, while the weight is ≥ 0.0001. With σ = the falloff parameter, d = distance along the stroke and L = distance to the stroke end on that side (∞ if not reached):
+  - `w(d) = exp(−d²/2σ²) − (d/L)³ · exp(−L²/2σ²)`, so the weight is exactly 0 at the stroke end.
+  - When the grab is at one end of the stroke, the Gaussian is shifted by σ and renormalised: `g(x) = exp(−(σ+x)²/2σ²) / exp(−1/2)`.
+- **Pull, grab between two points** (`sub_18093A580`): with t = fraction from the nearer point (≤ 0.5) and ℓ = their distance: `far = max(t ≤ 0.3 ? 0 : (t − 0.3)·5, w((1 − t)·ℓ))`, `near = (1 − far·t)/(1 − t)`. The grabbed position therefore moves exactly with the pointer.
+- **Pull, update** (`sub_18093CBB0`, `sub_180938650`, `sub_180937F00`): every point = original point + weight × (pointer − start), computed in screen space from the stroke as it was at the start.
+- **Push, update** (`sub_18093CC40`): the pointer movement is split into steps of at most radius × 0.5, each applied by `sub_18093B9B0` (not read yet).
+- Rnote: the pull is implemented with these formulas. Own choices: the default size (40 px; the reference keeps it in its settings), how Bézier control points follow (interpolated from the two anchors), and pulling the retained raw input at the matching place. Push is not implemented.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.

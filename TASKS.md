@@ -17,4 +17,5 @@ The highest-priority unblocked task comes first.
 | T-010 | Smoothness increase/decrease shortcuts | SMO-005 | IMPLEMENTED (unit-tested config step; shortcut not tried by hand) |
 | T-011 | Stacking order of the selection | SEL | TESTED |
 | T-013 | Flip selection; zoom to fit drawing/selection | TRF-003, CAN-009 | TESTED in the engine (7 tests); UI entries not tried by hand |
+| T-014 | Nudge tool | NUD-001 | PARTIAL: pull TESTED in the engine (15 tests), not tried by hand. Open: push variant (`sub_18093B9B0` in the reference, not read yet), size control, touch tolerance |
 | T-012 | User layers: model, engine operations, rendering/export, panel | LAY-001, LAY-002, LAY-004 | TESTED in the engine (14 tests); panel IMPLEMENTED, not tried by hand. Open: drag-to-reorder, thumbnails, blend modes, automatic layering mode |

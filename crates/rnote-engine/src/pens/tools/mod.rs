@@ -1,11 +1,14 @@
 // Modules
 mod laser;
+mod nudge;
 mod offsetcamera;
 mod verticalspace;
 mod zoom;
 
 // Re-Exports
 use laser::LaserTool;
+use nudge::NudgeTool;
+pub(crate) use nudge::NudgeWeights;
 use offsetcamera::OffsetCameraTool;
 use verticalspace::VerticalSpaceTool;
 use zoom::ZoomTool;
@@ -40,6 +43,7 @@ pub struct Tools {
     offsetcamera_tool: OffsetCameraTool,
     zoom_tool: ZoomTool,
     laser_tool: LaserTool,
+    nudge_tool: NudgeTool,
 }
 
 impl PenBehaviour for Tools {
@@ -73,6 +77,7 @@ impl PenBehaviour for Tools {
             ToolStyle::OffsetCamera => self.offsetcamera_tool.handle_event(event, now, engine_view),
             ToolStyle::Zoom => self.zoom_tool.handle_event(event, now, engine_view),
             ToolStyle::Laser => self.laser_tool.handle_event(event, now, engine_view),
+            ToolStyle::Nudge => self.nudge_tool.handle_event(event, now, engine_view),
         }
     }
 
@@ -91,6 +96,7 @@ impl DrawableOnDoc for Tools {
             ToolStyle::OffsetCamera => self.offsetcamera_tool.bounds_on_doc(engine_view),
             ToolStyle::Zoom => self.zoom_tool.bounds_on_doc(engine_view),
             ToolStyle::Laser => self.laser_tool.bounds_on_doc(engine_view),
+            ToolStyle::Nudge => self.nudge_tool.bounds_on_doc(engine_view),
         }
     }
 
@@ -113,6 +119,9 @@ impl DrawableOnDoc for Tools {
             }
             ToolStyle::Laser => {
                 self.laser_tool.draw_on_doc(cx, engine_view)?;
+            }
+            ToolStyle::Nudge => {
+                self.nudge_tool.draw_on_doc(cx, engine_view)?;
             }
         }
 

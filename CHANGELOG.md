@@ -15,6 +15,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Stacking order**: bring the selection to the front, one step forward, one step backward or to the back (Ctrl+Shift+], Ctrl+], Ctrl+[, Ctrl+Shift+[, or the new button on the selector page). Undoable and saved with the document.
 - **Layers.** A layers panel in the header bar: add, delete, rename (double-click the name), reorder, show/hide, lock, set opacity, duplicate, merge with the layer below, select a layer's contents and move the selection to a layer. New strokes go to the active layer. Hidden layers are not drawn, exported, selected or erased; locked layers are drawn but can't be changed. Everything is undoable and saved in `.rnote` files; older files open with a single layer.
   - Code: `rnote_engine::store::layer_comp` (`Layers`, `Layer`), `Engine::layer_*`, `rnote-ui/src/layersmenu.rs`.
+- **Nudge tool** (Tools page): press on a brush stroke and drag to reshape it. The grabbed part follows the pen, the effect fades along the stroke and the stroke's ends stay put. Modelled on the reference application's pull behaviour. Pushing strokes by starting next to them is not implemented yet.
 - **Flip the selection** horizontally or vertically (Ctrl+Shift+H, Ctrl+Alt+H, or the arrange button on the selector page). Text moves to its mirrored place but stays readable.
 - **Zoom to fit** the whole drawing (Ctrl+9) or the selection (Ctrl+8), from the canvas menu. Works with a rotated canvas.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).

@@ -1,5 +1,7 @@
 // Modules
 mod element;
+/// Pulling a path at a point with a falloff along its length.
+pub mod nudge;
 mod segment;
 /// Arc-length Gaussian stroke smoothing.
 pub mod smoothing;
@@ -27,6 +29,40 @@ pub struct PenPath {
     /// The segments
     #[serde(rename = "segments")]
     pub segments: Vec<Segment>,
+}
+
+impl PenPath {
+    /// The points the path passes through: its start and the end of every segment.
+    pub fn anchors(&self) -> Vec<Vector2> {
+        std::iter::once(self.start.pos)
+            .chain(self.segments.iter().map(|s| s.end().pos))
+            .collect()
+    }
+
+    /// Moves every anchor by its weight times `delta`. `weights` has one entry per anchor, see [`Self::anchors`].
+    ///
+    /// The control points of curved segments move with the anchors on either side of them.
+    pub fn displace_anchors(&mut self, weights: &[f64], delta: Vector2) {
+        let weight = |i: usize| weights.get(i).copied().unwrap_or(0.0);
+        self.start.pos += delta * weight(0);
+        for (i, segment) in self.segments.iter_mut().enumerate() {
+            let (w_start, w_end) = (weight(i), weight(i + 1));
+            match segment {
+                Segment::LineTo { end } => {
+                    end.pos += delta * w_end;
+                }
+                Segment::QuadBezTo { cp, end } => {
+                    *cp += delta * ((w_start + w_end) * 0.5);
+                    end.pos += delta * w_end;
+                }
+                Segment::CubBezTo { cp1, cp2, end } => {
+                    *cp1 += delta * ((2.0 * w_start + w_end) / 3.0);
+                    *cp2 += delta * ((w_start + 2.0 * w_end) / 3.0);
+                    end.pos += delta * w_end;
+                }
+            }
+        }
+    }
 }
 
 impl Shapeable for PenPath {

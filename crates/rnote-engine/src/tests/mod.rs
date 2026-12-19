@@ -5,5 +5,6 @@ mod camera_rotation;
 mod flip_and_fit;
 mod history_and_files;
 mod layers;
+mod nudge;
 mod smoothing;
 mod z_order;
