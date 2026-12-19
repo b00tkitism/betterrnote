@@ -47,6 +47,8 @@ mod imp {
         #[template_child]
         pub(crate) general_history_limit_row: TemplateChild<adw::SpinRow>,
         #[template_child]
+        pub(crate) general_renderer_row: TemplateChild<adw::ComboRow>,
+        #[template_child]
         pub(crate) general_show_scrollbars_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub(crate) general_optimize_epd_row: TemplateChild<adw::SwitchRow>,
@@ -649,6 +651,44 @@ impl RnSettingsPanel {
             )
             .sync_create()
             .build();
+
+        // The renderer is read at startup, see `env::setup_env`.
+        const RENDERERS: [&str; 3] = ["auto", "vulkan", "gl"];
+        if let Some(app_settings) = appwindow.app().app_settings() {
+            let current = app_settings.string("renderer");
+            imp.general_renderer_row.set_selected(
+                RENDERERS
+                    .iter()
+                    .position(|r| *r == current.as_str())
+                    .unwrap_or(0) as u32,
+            );
+            imp.general_renderer_row.connect_selected_notify(clone!(
+                #[weak(rename_to=settingspanel)]
+                self,
+                #[weak]
+                appwindow,
+                move |row| {
+                    let renderer = RENDERERS
+                        .get(row.selected() as usize)
+                        .copied()
+                        .unwrap_or("auto");
+                    if app_settings.string("renderer") == renderer {
+                        return;
+                    }
+                    if let Err(e) = app_settings.set_string("renderer", renderer) {
+                        tracing::error!("Saving the renderer failed, Err: {e:?}");
+                        return;
+                    }
+                    appwindow.overlays().dispatch_toast_text_singleton(
+                        &gettext("Application restart is required"),
+                        None,
+                        &mut settingspanel.imp().app_restart_toast_singleton.borrow_mut(),
+                    );
+                }
+            ));
+        } else {
+            imp.general_renderer_row.set_sensitive(false);
+        }
 
         imp.general_history_limit_row.connect_changed(clone!(
             #[weak]

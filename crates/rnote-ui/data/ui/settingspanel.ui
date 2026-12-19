@@ -77,6 +77,21 @@
                       </object>
                     </child>
                     <child>
+                      <object class="AdwComboRow" id="general_renderer_row">
+                        <property name="title" translatable="yes">Renderer</property>
+                        <property name="subtitle" translatable="yes">How the window is drawn. Try another one if the screen flickers. Takes effect after a restart</property>
+                        <property name="model">
+                          <object class="GtkStringList">
+                            <items>
+                              <item translatable="yes">Automatic</item>
+                              <item translatable="yes">Vulkan</item>
+                              <item translatable="yes">OpenGL</item>
+                            </items>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child>
                       <object class="AdwSwitchRow" id="general_optimize_epd_row">
                         <property name="title" translatable="yes">Optimize for E-Paper Displays</property>
                         <property name="subtitle" translatable="yes">Changes certain UI elements and modifies behaviour

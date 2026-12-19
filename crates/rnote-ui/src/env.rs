@@ -115,6 +115,29 @@ pub(crate) fn drafts_dir() -> anyhow::Result<PathBuf> {
     Ok(drafts_dir)
 }
 
+/// The renderer chosen in the settings: `auto`, `vulkan` or `gl`.
+///
+/// Read before GTK starts, as the renderer is chosen then. `None` when the settings schema is not found.
+fn renderer_preference() -> Option<String> {
+    use gtk4::gio;
+    use gtk4::prelude::*;
+    let schema = gio::SettingsSchemaSource::default()?.lookup(config::APP_ID, true)?;
+    if !schema.has_key("renderer") {
+        return None;
+    }
+    let settings = gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None);
+    Some(settings.string("renderer").to_string())
+}
+
+/// The value for `GSK_RENDERER` from the preference, `None` to leave the choice to the platform default.
+fn renderer_from_preference(preference: Option<&str>) -> Option<&'static str> {
+    match preference {
+        Some("vulkan") => Some("vulkan"),
+        Some("gl") => Some("gl"),
+        _ => None,
+    }
+}
+
 /// depending on the target platform we need to set some env vars on startup
 pub(crate) fn setup_env() -> anyhow::Result<()> {
     if cfg!(target_os = "windows") {
@@ -133,8 +156,11 @@ pub(crate) fn setup_env() -> anyhow::Result<()> {
         // The OpenGL renderer has proven to be buggy and can even produce crashes on windows.
         // Stick to vulkan by default.
         // If it's initialization fails, Gtk4 falls back to OpenGL anyway.
+        // The renderer chosen in the settings comes first.
         if std::env::var_os("GSK_RENDERER").is_none() {
-            unsafe { std::env::set_var("GSK_RENDERER", "vulkan") };
+            let renderer =
+                renderer_from_preference(renderer_preference().as_deref()).unwrap_or("vulkan");
+            unsafe { std::env::set_var("GSK_RENDERER", renderer) };
         }
 
         // Without DirectComposition GSK falls back to the cairo software
@@ -186,6 +212,15 @@ pub(crate) fn setup_env() -> anyhow::Result<()> {
             }
         }
     }
+    // Elsewhere the platform default is kept unless another renderer was chosen in the settings.
+    if !cfg!(target_os = "windows")
+        && std::env::var_os("GSK_RENDERER").is_none()
+        && let Some(renderer) = renderer_from_preference(renderer_preference().as_deref())
+    {
+        // SAFETY: this setup only happens while still being single-threaded
+        unsafe { std::env::set_var("GSK_RENDERER", renderer) };
+    }
+
     Ok(())
 }
 
@@ -213,4 +248,18 @@ fn macos_is_in_app_bundle(canonicalized_exec_dir: impl AsRef<Path>) -> bool {
                 false
             }
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_renderer_preference_maps_to_gsk_renderer() {
+        assert_eq!(renderer_from_preference(Some("vulkan")), Some("vulkan"));
+        assert_eq!(renderer_from_preference(Some("gl")), Some("gl"));
+        assert_eq!(renderer_from_preference(Some("auto")), None);
+        assert_eq!(renderer_from_preference(Some("something else")), None);
+        assert_eq!(renderer_from_preference(None), None);
+    }
 }
