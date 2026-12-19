@@ -2,9 +2,8 @@
 use super::chrono_comp::StrokeLayer;
 use super::{StrokeKey, StrokeStore};
 use crate::WidgetFlags;
-use crate::strokes::{BrushStroke, Stroke};
+use crate::strokes::Stroke;
 use p2d::bounding_volume::{Aabb, BoundingVolume};
-use rnote_compose::PenPath;
 use rnote_compose::shapes::Shapeable;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -164,47 +163,31 @@ impl StrokeStore {
                                 .into_iter();
 
                             if let Some(first_hit) = hits.next() {
+                                // Ranges of path element indices to split off.
+                                // Path element 0 is the start, element `i` is the end of segment `i - 1`.
+                                // A split starting after segment `prev` begins at the end of that segment,
+                                // ranges with less than two elements are skipped.
+                                let n_elements = brushstroke.n_path_elements();
                                 let mut prev = first_hit;
                                 for hit in hits {
-                                    let split_slice = &brushstroke.path.segments[prev..hit];
-
-                                    // skip splits that don't have at least two segments (one's end as path start, one additional)
-                                    if split_slice.len() > 1 {
-                                        split.push(split_slice.to_vec());
-                                    }
-
+                                    split.push(prev + 1..hit + 1);
                                     prev = hit;
                                 }
-
                                 // Catch the last
-                                let last_split = &brushstroke.path.segments[prev..];
-                                if last_split.len() > 1 {
-                                    split.push(last_split.to_vec());
+                                split.push(prev + 1..n_elements);
+
+                                for range in split {
+                                    if let Some(sub) = brushstroke.sub_stroke(range) {
+                                        new_strokes
+                                            .push((Stroke::BrushStroke(sub), chrono_comp.layer));
+                                    }
                                 }
 
-                                for next_split in split {
-                                    let mut next_split_iter = next_split.into_iter();
-                                    let next_start = next_split_iter.next().unwrap().end();
-
-                                    new_strokes.push((
-                                        Stroke::BrushStroke(BrushStroke::from_penpath(
-                                            PenPath::new_w_segments(next_start, next_split_iter),
-                                            brushstroke.style.clone(),
-                                        )),
-                                        chrono_comp.layer,
-                                    ));
-                                }
-
-                                let first_split = &brushstroke.path.segments[..first_hit];
                                 // Modify the original stroke at the end.
                                 // We keep the start, so we only need at least one segment
-                                if !first_split.is_empty() {
-                                    brushstroke.replace_path(PenPath::new_w_segments(
-                                        brushstroke.path.start,
-                                        first_split.to_vec(),
-                                    ));
-                                } else {
-                                    trash_current_stroke = true;
+                                match brushstroke.sub_stroke(0..first_hit + 1) {
+                                    Some(first) => *brushstroke = first,
+                                    None => trash_current_stroke = true,
                                 }
 
                                 modified_keys.push(key);

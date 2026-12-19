@@ -8,12 +8,58 @@ use p2d::bounding_volume::{Aabb, BoundingVolume};
 use p2d::math::Vector2;
 use rnote_compose::Transformable;
 use rnote_compose::ext::AabbExt;
+use rnote_compose::penpath::smoothing::GaussianSmoothing;
 use rnote_compose::penpath::{Element, Segment};
 use rnote_compose::shapes::Shapeable;
 use rnote_compose::style::Composer;
 use rnote_compose::{PenPath, Style};
 use serde::{Deserialize, Serialize};
 use tracing::error;
+
+/// The unprocessed input of a brush stroke, kept so that the processing (e.g. smoothing) can be changed later.
+///
+/// Invariant: `elements` has exactly as many elements as the path of the owning stroke
+/// (the start element and one per segment), element `i` of the path was produced from raw element `i`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename = "raw_input")]
+pub struct RawInput {
+    /// The raw input elements.
+    #[serde(rename = "elements")]
+    pub elements: Vec<Element>,
+    /// The smoothness that was applied to the raw elements to produce the path.
+    #[serde(rename = "smoothness")]
+    pub smoothness: f64,
+    /// The zoom at which the smoothing was computed, so that re-smoothing reproduces the screen space strength.
+    /// It is adjusted when the stroke is scaled.
+    #[serde(rename = "zoom")]
+    pub zoom: f64,
+}
+
+impl Default for RawInput {
+    fn default() -> Self {
+        Self {
+            elements: vec![],
+            smoothness: 0.0,
+            zoom: 1.0,
+        }
+    }
+}
+
+impl RawInput {
+    /// The smoothed elements for the given smoothness.
+    pub fn smoothed(&self, smoothness: f64) -> Vec<Element> {
+        GaussianSmoothing::new(smoothness, self.zoom).smooth(&self.elements)
+    }
+
+    /// A raw input containing the elements in the given range, with the same processing parameters.
+    fn slice(&self, range: std::ops::Range<usize>) -> Option<Self> {
+        Some(Self {
+            elements: self.elements.get(range)?.to_vec(),
+            smoothness: self.smoothness,
+            zoom: self.zoom,
+        })
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename = "brushstroke")]
@@ -22,6 +68,12 @@ pub struct BrushStroke {
     pub path: PenPath,
     #[serde(default, rename = "style")]
     pub style: Style,
+    /// The raw input, if it was retained.
+    ///
+    /// Optional so that older documents (and strokes created from other sources) load fine,
+    /// and skipped when absent so that documents without it stay byte-compatible with older versions.
+    #[serde(default, rename = "raw_input", skip_serializing_if = "Option::is_none")]
+    raw_input: Option<RawInput>,
     // since the path can have many hitboxes, we store them here and update them when the stroke geometry changes
     #[serde(skip)]
     hitboxes: Vec<Aabb>,
@@ -245,12 +297,28 @@ impl Shapeable for BrushStroke {
 impl Transformable for BrushStroke {
     fn translate(&mut self, offset: Vector2) {
         self.path.translate(offset);
+        if let Some(raw) = &mut self.raw_input {
+            raw.elements.iter_mut().for_each(|e| e.translate(offset));
+        }
     }
     fn rotate(&mut self, angle: f64, center: Vector2) {
         self.path.rotate(angle, center);
+        if let Some(raw) = &mut self.raw_input {
+            raw.elements
+                .iter_mut()
+                .for_each(|e| e.rotate(angle, center));
+        }
     }
     fn scale(&mut self, scale: Vector2) {
         self.path.scale(scale);
+        if let Some(raw) = &mut self.raw_input {
+            raw.elements.iter_mut().for_each(|e| e.scale(scale));
+            // The smoothing strength scales with the stroke, which is equivalent to a smaller zoom.
+            let scale_scalar = (scale[0] * scale[1]).abs().sqrt();
+            if scale_scalar > 0.0 && scale_scalar.is_finite() {
+                raw.zoom /= scale_scalar;
+            }
+        }
         // Using the geometric mean behaves the best when scaling non-uniformly.
         let scale_scalar = (scale[0] * scale[1]).sqrt();
         self.style
@@ -270,6 +338,7 @@ impl BrushStroke {
         let mut new_brushstroke = Self {
             path,
             style,
+            raw_input: None,
             hitboxes: vec![],
         };
         new_brushstroke.update_geometry();
@@ -286,9 +355,81 @@ impl BrushStroke {
     }
 
     /// Replace the current path with the given new one. the new path must not be empty.
+    ///
+    /// The raw input is dropped, because it does not correspond to the new path anymore.
     pub fn replace_path(&mut self, path: PenPath) {
         self.path = path;
+        self.raw_input = None;
         self.update_geometry();
+    }
+
+    /// The number of elements of the path (the start element and the end of every segment).
+    pub fn n_path_elements(&self) -> usize {
+        self.path.segments.len() + 1
+    }
+
+    /// The retained raw input, if any.
+    pub fn raw_input(&self) -> Option<&RawInput> {
+        self.raw_input.as_ref()
+    }
+
+    /// Set the raw input that produced the current path.
+    ///
+    /// Returns an error and leaves the stroke unchanged when the number of raw elements does not match the path.
+    pub fn set_raw_input(&mut self, raw_input: RawInput) -> anyhow::Result<()> {
+        if raw_input.elements.len() != self.n_path_elements() {
+            return Err(anyhow::anyhow!(
+                "raw input element count {} does not match path element count {}",
+                raw_input.elements.len(),
+                self.n_path_elements()
+            ));
+        }
+        self.raw_input = Some(raw_input);
+        Ok(())
+    }
+
+    /// A new stroke with only the path elements in `range` (indices into the path elements),
+    /// together with the matching part of the raw input.
+    ///
+    /// Returns `None` when the range contains fewer than two elements or is out of bounds.
+    pub fn sub_stroke(&self, range: std::ops::Range<usize>) -> Option<Self> {
+        if range.end > self.n_path_elements() || range.len() < 2 {
+            return None;
+        }
+        let start = if range.start == 0 {
+            self.path.start
+        } else {
+            self.path.segments[range.start - 1].end()
+        };
+        let segments = self.path.segments[range.start..range.end - 1]
+            .iter()
+            .copied();
+        let mut sub =
+            Self::from_penpath(PenPath::new_w_segments(start, segments), self.style.clone());
+        if let Some(raw) = self
+            .raw_input
+            .as_ref()
+            .filter(|raw| raw.elements.len() == self.n_path_elements())
+        {
+            sub.raw_input = raw.slice(range);
+        }
+        Some(sub)
+    }
+
+    /// Regenerate the path from the raw input with a new smoothness.
+    ///
+    /// Returns false (and leaves the stroke unchanged) if no raw input was retained.
+    pub fn resmooth(&mut self, smoothness: f64) -> bool {
+        let Some(raw) = self.raw_input.as_mut() else {
+            return false;
+        };
+        let Some(path) = PenPath::try_from_elements(raw.smoothed(smoothness)) else {
+            return false;
+        };
+        raw.smoothness = GaussianSmoothing::new(smoothness, raw.zoom).smoothness();
+        self.path = path;
+        self.update_geometry();
+        true
     }
 
     // internal method generating the current hitboxes.
@@ -373,5 +514,138 @@ impl BrushStroke {
         };
 
         Ok(image)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use approx::assert_relative_eq;
+    use rnote_compose::style::smooth::SmoothOptions;
+
+    fn zigzag(n: usize) -> Vec<Element> {
+        (0..n)
+            .map(|i| {
+                Element::new(
+                    Vector2::new(i as f64 * 2.0, if i % 2 == 0 { 0.0 } else { 3.0 }),
+                    0.5,
+                )
+            })
+            .collect()
+    }
+
+    fn stroke_with_raw(n: usize, smoothness: f64) -> BrushStroke {
+        let raw = RawInput {
+            elements: zigzag(n),
+            smoothness,
+            zoom: 1.0,
+        };
+        let path = PenPath::try_from_elements(raw.smoothed(smoothness)).unwrap();
+        let mut stroke = BrushStroke::from_penpath(path, Style::Smooth(SmoothOptions::default()));
+        stroke.set_raw_input(raw).unwrap();
+        stroke
+    }
+
+    #[test]
+    fn set_raw_input_validates_count() {
+        let mut stroke = BrushStroke::from_penpath(
+            PenPath::try_from_elements(zigzag(10)).unwrap(),
+            Style::default(),
+        );
+        let raw = RawInput {
+            elements: zigzag(9),
+            ..Default::default()
+        };
+        assert!(stroke.set_raw_input(raw).is_err());
+        assert!(stroke.raw_input().is_none());
+    }
+
+    #[test]
+    fn serde_round_trip_keeps_raw_input() {
+        let stroke = stroke_with_raw(30, 0.4);
+        let json = serde_json::to_string(&stroke).unwrap();
+        let loaded: BrushStroke = serde_json::from_str(&json).unwrap();
+        let (a, b) = (stroke.raw_input().unwrap(), loaded.raw_input().unwrap());
+        assert_eq!(a.elements.len(), b.elements.len());
+        assert_relative_eq!(a.smoothness, b.smoothness);
+        assert_relative_eq!(a.zoom, b.zoom);
+        for (a, b) in a.elements.iter().zip(&b.elements) {
+            // Element positions are serialized with three decimal places.
+            assert_relative_eq!(a.pos, b.pos, epsilon = 1e-3);
+        }
+    }
+
+    #[test]
+    fn strokes_without_raw_input_serialize_as_before() {
+        let stroke = BrushStroke::from_penpath(
+            PenPath::try_from_elements(zigzag(5)).unwrap(),
+            Style::default(),
+        );
+        let json = serde_json::to_value(&stroke).unwrap();
+        assert!(json.get("raw_input").is_none());
+        // And documents written before the field existed load fine.
+        let loaded: BrushStroke = serde_json::from_value(json).unwrap();
+        assert!(loaded.raw_input().is_none());
+    }
+
+    #[test]
+    fn transforms_apply_to_raw_input() {
+        let mut stroke = stroke_with_raw(50, 0.4);
+        stroke.translate(Vector2::new(10.0, -5.0));
+        stroke.rotate(0.3, Vector2::new(1.0, 2.0));
+        stroke.scale(Vector2::new(2.0, 2.0));
+        let raw = stroke.raw_input().unwrap().clone();
+        assert_relative_eq!(raw.zoom, 0.5);
+        // Re-smoothing with the same smoothness reproduces the transformed path.
+        let before = stroke.path.clone().into_elements();
+        assert!(stroke.resmooth(0.4));
+        let after = stroke.path.clone().into_elements();
+        assert_eq!(before.len(), after.len());
+        for (a, b) in before.iter().zip(&after) {
+            assert_relative_eq!(a.pos, b.pos, epsilon = 1e-6);
+        }
+    }
+
+    #[test]
+    fn resmooth_changes_path_and_keeps_raw() {
+        let mut stroke = stroke_with_raw(100, 0.0);
+        let raw_before = stroke.raw_input().unwrap().clone();
+        assert!(stroke.resmooth(0.6));
+        assert_relative_eq!(stroke.raw_input().unwrap().smoothness, 0.6);
+        assert_eq!(stroke.raw_input().unwrap().elements, raw_before.elements);
+        assert_ne!(stroke.path.clone().into_elements(), raw_before.elements);
+        // Back to zero reproduces the raw input.
+        assert!(stroke.resmooth(0.0));
+        assert_eq!(stroke.path.clone().into_elements(), raw_before.elements);
+    }
+
+    #[test]
+    fn resmooth_without_raw_input_is_noop() {
+        let mut stroke = BrushStroke::from_penpath(
+            PenPath::try_from_elements(zigzag(5)).unwrap(),
+            Style::default(),
+        );
+        assert!(!stroke.resmooth(0.5));
+    }
+
+    #[test]
+    fn sub_stroke_slices_raw_input() {
+        let stroke = stroke_with_raw(20, 0.3);
+        let sub = stroke.sub_stroke(5..12).unwrap();
+        let elements = stroke.path.clone().into_elements();
+        assert_eq!(sub.path.clone().into_elements(), elements[5..12].to_vec());
+        assert_eq!(
+            sub.raw_input().unwrap().elements,
+            stroke.raw_input().unwrap().elements[5..12].to_vec()
+        );
+        assert!(stroke.sub_stroke(5..6).is_none());
+        assert!(stroke.sub_stroke(15..21).is_none());
+    }
+
+    #[test]
+    fn replace_path_drops_raw_input() {
+        let mut stroke = stroke_with_raw(20, 0.3);
+        stroke.replace_path(PenPath::try_from_elements(zigzag(4)).unwrap());
+        assert!(stroke.raw_input().is_none());
     }
 }

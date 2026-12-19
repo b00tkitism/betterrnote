@@ -35,11 +35,6 @@ impl PenPathSmoothedBuilder {
         }
     }
 
-    /// The raw, unsmoothed input elements received so far.
-    pub fn raw_elements(&self) -> &[Element] {
-        self.smoother.raw_elements()
-    }
-
     fn segments_from(&mut self, elements: Vec<Element>) -> Vec<Segment> {
         let mut elements = elements.into_iter();
         if !self.start_skipped && elements.next().is_some() {
@@ -107,6 +102,10 @@ impl Buildable for PenPathSmoothedBuilder {
         }
         cx.restore().unwrap();
     }
+
+    fn raw_elements(&self) -> Option<&[Element]> {
+        Some(self.smoother.raw_elements())
+    }
 }
 
 #[cfg(test)]
@@ -157,7 +156,7 @@ mod tests {
         }
         assert!(emitted_while_drawing);
         let elements = path.into_elements();
-        assert_eq!(elements.len(), builder.raw_elements().len());
+        assert_eq!(elements.len(), builder.raw_elements().unwrap().len());
         assert_eq!(elements[0], start);
         assert_eq!(elements.last().unwrap().pos, Vector2::new(400.0, 0.0));
     }

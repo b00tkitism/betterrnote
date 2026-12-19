@@ -312,6 +312,39 @@ impl StrokeStore {
         widget_flags
     }
 
+    /// Regenerate the paths of the given brush strokes from their retained raw input with a new smoothness.
+    ///
+    /// Strokes without raw input are left unchanged. Returns the number of modified strokes.
+    /// The strokes then need to update their rendering.
+    pub(crate) fn resmooth_strokes(&mut self, keys: &[StrokeKey], smoothness: f64) -> usize {
+        let mut n_modified = 0;
+        for &key in keys {
+            let modified = match Arc::make_mut(&mut self.stroke_components)
+                .get_mut(key)
+                .map(Arc::make_mut)
+            {
+                Some(Stroke::BrushStroke(brushstroke)) => brushstroke.resmooth(smoothness),
+                _ => false,
+            };
+            if modified {
+                self.update_geometry_for_stroke(key);
+                n_modified += 1;
+            }
+        }
+        n_modified
+    }
+
+    /// The smoothness of the first of the given strokes that has retained raw input.
+    pub(crate) fn smoothness_of_strokes(&self, keys: &[StrokeKey]) -> Option<f64> {
+        keys.iter()
+            .find_map(|&key| match self.stroke_components.get(key)?.as_ref() {
+                Stroke::BrushStroke(brushstroke) => {
+                    brushstroke.raw_input().map(|raw| raw.smoothness)
+                }
+                _ => None,
+            })
+    }
+
     /// Invert the stroke, text and fill color of the given keys.
     ///
     /// Strokes then need to update their rendering.

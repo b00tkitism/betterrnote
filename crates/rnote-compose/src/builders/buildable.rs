@@ -46,4 +46,9 @@ pub trait Buildable: std::fmt::Debug {
 
     /// Draw with a style.
     fn draw_styled(&self, cx: &mut piet_cairo::CairoRenderContext, style: &Style, zoom: f64);
+
+    /// The raw input elements, if the builder retains them and emits exactly one path element per raw element.
+    fn raw_elements(&self) -> Option<&[Element]> {
+        None
+    }
 }

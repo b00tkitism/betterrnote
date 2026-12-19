@@ -810,6 +810,36 @@ impl Engine {
             | self.update_content_rendering_current_viewport()
     }
 
+    /// Regenerate the selected brush strokes from their retained raw input with a new smoothness.
+    ///
+    /// When `coalesce` is true, the change is merged into the latest history entry
+    /// (e.g. while a slider is being dragged), otherwise a new history entry is recorded.
+    pub fn change_selection_smoothness(&mut self, smoothness: f64, coalesce: bool) -> WidgetFlags {
+        let keys = self.store.selection_keys_as_rendered();
+        if self.store.resmooth_strokes(&keys, smoothness) == 0 {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = WidgetFlags {
+            redraw: true,
+            store_modified: true,
+            ..Default::default()
+        };
+        widget_flags |= if coalesce {
+            self.update_latest_history_entry(Instant::now())
+        } else {
+            self.record(Instant::now())
+        };
+        widget_flags
+            | self.current_pen_update_state()
+            | self.update_content_rendering_current_viewport()
+    }
+
+    /// The smoothness of the selected brush strokes, if any of them has retained raw input.
+    pub fn selection_smoothness(&self) -> Option<f64> {
+        self.store
+            .smoothness_of_strokes(&self.store.selection_keys_as_rendered())
+    }
+
     pub fn change_selection_fill_colors(&mut self, fill_color: Color) -> WidgetFlags {
         self.store
             .change_fill_colors(&self.store.selection_keys_as_rendered(), fill_color)

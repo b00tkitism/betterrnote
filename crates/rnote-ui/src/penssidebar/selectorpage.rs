@@ -1,9 +1,12 @@
 // Imports
 use crate::RnAppWindow;
 use gtk4::{
-    CompositeTemplate, ToggleButton, Widget, glib, glib::clone, prelude::*, subclass::prelude::*,
+    CompositeTemplate, Popover, Scale, ToggleButton, Widget, glib, glib::clone, prelude::*,
+    subclass::prelude::*,
 };
 use rnote_engine::pens::pensconfig::selectorconfig::SelectorStyle;
+use std::cell::Cell;
+use std::time::{Duration, Instant};
 
 mod imp {
     use super::*;
@@ -21,6 +24,14 @@ mod imp {
         pub(crate) selectorstyle_intersectingpath_toggle: TemplateChild<ToggleButton>,
         #[template_child]
         pub(crate) resize_lock_aspectratio_togglebutton: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(crate) selection_smoothness_popover: TemplateChild<Popover>,
+        #[template_child]
+        pub(crate) selection_smoothness_scale: TemplateChild<Scale>,
+        /// Set while the scale value is updated programmatically, so the change is not applied to the selection.
+        pub(crate) smoothness_updating: Cell<bool>,
+        /// The time of the last applied smoothness change, used to coalesce slider drags into one history entry.
+        pub(crate) smoothness_last_change: Cell<Option<Instant>>,
     }
 
     #[glib::object_subclass]
@@ -166,6 +177,55 @@ impl RnSelectorPage {
                         .style = SelectorStyle::IntersectingPath;
                 }
             ));
+
+        // Re-smoothing of the selection
+        imp.selection_smoothness_popover.connect_show(clone!(
+            #[weak(rename_to=selectorpage)]
+            self,
+            #[weak]
+            appwindow,
+            move |_| {
+                let imp = selectorpage.imp();
+                let smoothness = appwindow
+                    .active_tab_canvas()
+                    .and_then(|canvas| canvas.engine_ref().selection_smoothness());
+                imp.smoothness_updating.set(true);
+                imp.selection_smoothness_scale
+                    .set_sensitive(smoothness.is_some());
+                imp.selection_smoothness_scale
+                    .set_value(smoothness.unwrap_or(0.0) * 100.0);
+                imp.smoothness_updating.set(false);
+                // A new popover session always starts a new history entry.
+                imp.smoothness_last_change.set(None);
+            }
+        ));
+        imp.selection_smoothness_scale.connect_value_changed(clone!(
+            #[weak(rename_to=selectorpage)]
+            self,
+            #[weak]
+            appwindow,
+            move |scale| {
+                /// Changes closer together than this are merged into a single history entry.
+                const COALESCE_INTERVAL: Duration = Duration::from_millis(1000);
+                let imp = selectorpage.imp();
+                if imp.smoothness_updating.get() {
+                    return;
+                }
+                let Some(canvas) = appwindow.active_tab_canvas() else {
+                    return;
+                };
+                let now = Instant::now();
+                let coalesce = imp
+                    .smoothness_last_change
+                    .get()
+                    .is_some_and(|last| now.duration_since(last) < COALESCE_INTERVAL);
+                let widget_flags = canvas
+                    .engine_mut()
+                    .change_selection_smoothness(scale.value() / 100.0, coalesce);
+                imp.smoothness_last_change.set(Some(now));
+                appwindow.handle_widget_flags(widget_flags, &canvas);
+            }
+        ));
 
         imp.resize_lock_aspectratio_togglebutton
             .connect_toggled(clone!(

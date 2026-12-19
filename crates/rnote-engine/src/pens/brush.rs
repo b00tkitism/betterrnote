@@ -7,6 +7,7 @@ use crate::engine::{EngineView, EngineViewMut};
 use crate::store::StrokeKey;
 use crate::strokes::BrushStroke;
 use crate::strokes::Stroke;
+use crate::strokes::brushstroke::RawInput;
 use crate::{DrawableOnDoc, WidgetFlags};
 use p2d::bounding_volume::{Aabb, BoundingVolume};
 use piet::RenderContext;
@@ -29,6 +30,8 @@ enum BrushState {
         path_builder: Box<dyn Buildable<Emit = Segment>>,
         current_stroke_key: StrokeKey,
         preview_style: Style,
+        /// The camera zoom when the stroke was started.
+        start_zoom: f64,
     },
 }
 
@@ -123,6 +126,7 @@ impl PenBehaviour for Brush {
                         ),
                         current_stroke_key,
                         preview_style,
+                        start_zoom: engine_view.camera.total_zoom(),
                     };
 
                     EventResult {
@@ -188,6 +192,7 @@ impl PenBehaviour for Brush {
                 BrushState::Drawing {
                     path_builder,
                     current_stroke_key,
+                    start_zoom,
                     ..
                 },
                 pen_event,
@@ -269,6 +274,24 @@ impl PenBehaviour for Brush {
                                 .pens_config
                                 .brush_config
                                 .style_for_current_options();
+
+                            // Retain the raw input so that the processing can be changed later.
+                            if let Some(raw_elements) = path_builder.raw_elements() {
+                                let raw_input = RawInput {
+                                    elements: raw_elements.to_vec(),
+                                    smoothness: engine_view
+                                        .config
+                                        .pens_config
+                                        .brush_config
+                                        .smoothness,
+                                    zoom: *start_zoom,
+                                };
+                                if let Err(e) = brushstroke.set_raw_input(raw_input) {
+                                    tracing::warn!(
+                                        "Could not retain raw input of brush stroke, Err: {e:?}"
+                                    );
+                                }
+                            }
                         }
 
                         // Finish up the last stroke

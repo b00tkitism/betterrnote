@@ -28,6 +28,9 @@ pub mod tasks;
 pub mod utils;
 pub mod widgetflags;
 
+#[cfg(test)]
+mod tests;
+
 // Re-exports
 #[cfg(feature = "ui")]
 pub use audioplayer::AudioPlayer;
