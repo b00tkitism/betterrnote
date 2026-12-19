@@ -27,6 +27,9 @@ pub enum ToolStyle {
     /// Pulls on strokes to reshape them.
     #[serde(rename = "nudge")]
     Nudge,
+    /// Cuts strokes.
+    #[serde(rename = "slice")]
+    Slice,
 }
 
 impl Default for ToolStyle {
@@ -90,6 +93,42 @@ impl NudgeToolConfig {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename = "slice_tool_config")]
+pub struct SliceToolConfig {
+    /// The width of the cut in surface coordinates.
+    #[serde(rename = "size")]
+    size: f64,
+}
+
+impl Default for SliceToolConfig {
+    fn default() -> Self {
+        Self {
+            size: Self::SIZE_DEFAULT,
+        }
+    }
+}
+
+impl SliceToolConfig {
+    pub const SIZE_MIN: f64 = 1.0;
+    pub const SIZE_MAX: f64 = 200.0;
+    pub const SIZE_DEFAULT: f64 = 6.0;
+
+    pub fn size(&self) -> f64 {
+        if self.size.is_finite() {
+            self.size.clamp(Self::SIZE_MIN, Self::SIZE_MAX)
+        } else {
+            Self::SIZE_DEFAULT
+        }
+    }
+
+    pub fn set_size(&mut self, size: f64) {
+        if size.is_finite() {
+            self.size = size.clamp(Self::SIZE_MIN, Self::SIZE_MAX);
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename = "tools_config")]
 pub struct ToolsConfig {
@@ -98,4 +137,6 @@ pub struct ToolsConfig {
     pub verticalspace_tool_config: VerticalSpaceToolConfig,
     #[serde(rename = "nudge_tool_config")]
     pub nudge_tool_config: NudgeToolConfig,
+    #[serde(rename = "slice_tool_config")]
+    pub slice_tool_config: SliceToolConfig,
 }

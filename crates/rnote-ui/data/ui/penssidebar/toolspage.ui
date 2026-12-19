@@ -144,6 +144,66 @@
             </style>
           </object>
         </child>
+        <child>
+          <object class="GtkToggleButton" id="toolstyle_slice_toggle">
+            <property name="tooltip_text" translatable="yes">Slice</property>
+            <property name="group">toolstyle_verticalspace_toggle</property>
+            <property name="icon-name">pen-tools-slice-symbolic</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkMenuButton" id="slice_size_menubutton">
+            <property name="tooltip_text" translatable="yes">Slice Size</property>
+            <property name="icon-name">dir-right-symbolic</property>
+            <property name="direction">right</property>
+            <property name="popover">
+              <object class="GtkPopover">
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">6</property>
+                    <property name="margin-top">6</property>
+                    <property name="margin-bottom">6</property>
+                    <property name="margin-start">6</property>
+                    <property name="margin-end">6</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="label" translatable="yes">Slice Size</property>
+                        <property name="halign">start</property>
+                        <style>
+                          <class name="heading" />
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkScale" id="slice_size_scale">
+                        <property name="width-request">220</property>
+                        <property name="draw-value">true</property>
+                        <property name="digits">0</property>
+                        <property name="value-pos">right</property>
+                        <property name="adjustment">
+                          <object class="GtkAdjustment">
+                            <property name="lower">1</property>
+                            <property name="upper">200</property>
+                            <property name="step-increment">1</property>
+                            <property name="page-increment">10</property>
+                            <property name="value">6</property>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
       </object>
     </child>
 

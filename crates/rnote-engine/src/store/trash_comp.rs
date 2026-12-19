@@ -4,6 +4,7 @@ use super::{StrokeKey, StrokeStore};
 use crate::WidgetFlags;
 use crate::strokes::Stroke;
 use p2d::bounding_volume::{Aabb, BoundingVolume};
+use p2d::math::Vector2;
 use rnote_compose::shapes::Shapeable;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -120,6 +121,62 @@ impl StrokeStore {
             });
 
         widget_flags
+    }
+
+    /// Cuts the brush strokes along the line from `a` to `b`: what is nearer to it than `radius` is removed,
+    /// and a stroke that is crossed is replaced by the pieces that remain.
+    ///
+    /// The pieces stay on the layer and at the place in the stacking order of the stroke they come from.
+    /// Strokes on locked or hidden layers and strokes that are not brush strokes are left alone.
+    ///
+    /// Returns the keys of the changed and the new strokes, which need their rendering regenerated.
+    pub(crate) fn slice_strokes(&mut self, a: Vector2, b: Vector2, radius: f64) -> Vec<StrokeKey> {
+        let bounds = Aabb::new(a.min(b), a.max(b)).loosened(radius);
+        let mut changed = vec![];
+
+        for key in self.stroke_keys_as_rendered_intersecting_bounds(bounds) {
+            if self.layer_locked(key) {
+                continue;
+            }
+            let Some(Stroke::BrushStroke(brushstroke)) =
+                self.stroke_components.get(key).map(|s| &**s)
+            else {
+                continue;
+            };
+            let Some(pieces) = brushstroke.slice(a, b, radius) else {
+                continue;
+            };
+            let Some(chrono_comp) = self.chrono_components.get(key).map(|c| **c) else {
+                continue;
+            };
+            let mut pieces = pieces.into_iter();
+            match pieces.next() {
+                None => {
+                    self.set_selected(key, false);
+                    self.set_trashed(key, true);
+                }
+                Some(first) => {
+                    // The first piece takes the place of the stroke.
+                    if let Some(stroke) = self.get_stroke_mut(key) {
+                        *stroke = Stroke::BrushStroke(first);
+                    }
+                    self.update_geometry_for_stroke(key);
+                    changed.push(key);
+                }
+            }
+            for piece in pieces {
+                let new_key =
+                    self.insert_stroke(Stroke::BrushStroke(piece), Some(chrono_comp.layer));
+                // Same place in the stacking order as the stroke it was cut from.
+                if let Some(new_chrono) =
+                    Arc::make_mut(&mut self.chrono_components).get_mut(new_key)
+                {
+                    *new_chrono = Arc::new(chrono_comp);
+                }
+                changed.push(new_key);
+            }
+        }
+        changed
     }
 
     /// Remove colliding stroke segments with the given bounds.

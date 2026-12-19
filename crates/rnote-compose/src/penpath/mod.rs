@@ -3,6 +3,8 @@ mod element;
 /// Pulling a path at a point with a falloff along its length.
 pub mod nudge;
 mod segment;
+/// Cutting the part of a path away that lies inside a capsule.
+pub mod slice;
 /// Arc-length Gaussian stroke smoothing.
 pub mod smoothing;
 

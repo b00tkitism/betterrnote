@@ -29,6 +29,8 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Engine: flip and fit | `rnote-engine/src/tests/flip_and_fit.rs` | 7 | flip mirrors about the selection centre and keeps the stroke width; flipping twice restores; vertical flip with undo/redo; save/load of a flipped stroke; nothing selected; fitted bounds are inside the view, centred and fill 90 % at four rotations and three aspect ratios; fit zoom respects the zoom limits and an unsized view; content and selection bounds |
 | Nudge math | `rnote-compose/src/penpath/nudge.rs` | 8 | σ from the tool size; grabbed point moves fully, weights fall off monotonically and symmetrically; path ends stay in place; far points are not moved; grabbing between two points moves the grabbed position exactly; grabbing an end; degenerate inputs; nearest position on a polyline |
 | Engine: nudge tool | `rnote-engine/src/tests/nudge.rs` | 11 | a pull bends the stroke, follows the pen and keeps both ends; one pull is one undo step; cancel restores; only a stroke under the pen is grabbed (nearest wins); locked and hidden layers are not grabbed; reach follows tool size and zoom; a nudged smoothed stroke keeps its shape when re-smoothed and survives save/load; push moves a stroke ahead of the tool onto the circle's edge and is one undo step; a fast push does not jump over the stroke; cancel restores; push only moves the first stroke it touches |
+| Slice math | `rnote-compose/src/penpath/slice.rs` | 7 | a cut across a line leaves two pieces ending at the capsule, pressure interpolated; untouched paths and invalid input; cutting an end or everything; whole segments inside are removed; a path crossing twice gives three pieces; cubic and quadratic curves are cut exactly and the pieces stay on the original curve; a thin cut through a very long segment is not missed |
+| Engine: slice tool | `rnote-engine/src/tests/slice.rs` | 10 | exact split at the tool width; one cut over two strokes is one undo step; cancel restores; pressing without moving cuts nothing; a fast movement does not skip strokes; pieces keep layer and stacking order; locked and hidden layers are not cut; cutting a whole stroke away removes it; the width is on screen (zoom); pieces of a smoothed stroke can be re-smoothed and saved |
 
 ## Planned categories (from the specification)
 
@@ -42,6 +44,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 - Drawing with the Smoothed builder has not yet been checked by hand on a device. **Not verified.**
 - Two-finger rotation has not been tried on a touchscreen (none available). **Not verified.**
 - The layers panel (header bar) has been built and the app starts with it, but its buttons, rename field and opacity slider have not been clicked through. Layer opacity on screen has not been looked at. **Not verified.**
+- The slice tool has not been used by hand. **Not verified.**
 - The nudge tool has not been used by hand: the feel of the pull and its cursor circle are unchecked. **Not verified.**
 - Pen tilt has not been read from a real pen (none available); only the storage and file path are tested. **Not verified.**
 - Windows 10 19045, after the repeat-node background change: a screenshot of a new document shows the dot pattern rendered and aligned. Extreme zoom levels (2 %, 6400 %) have not been looked at. **Not verified.**

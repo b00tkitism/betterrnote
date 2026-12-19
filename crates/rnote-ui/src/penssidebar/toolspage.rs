@@ -27,6 +27,12 @@ mod imp {
         #[template_child]
         pub(crate) nudge_size_scale: TemplateChild<gtk4::Scale>,
         #[template_child]
+        pub(crate) toolstyle_slice_toggle: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(crate) slice_size_menubutton: TemplateChild<MenuButton>,
+        #[template_child]
+        pub(crate) slice_size_scale: TemplateChild<gtk4::Scale>,
+        #[template_child]
         pub(crate) verticalspace_menubutton: TemplateChild<MenuButton>,
         #[template_child]
         pub(crate) verticalspace_popover: TemplateChild<Popover>,
@@ -101,6 +107,8 @@ impl RnToolsPage {
             Some(ToolStyle::Laser)
         } else if imp.toolstyle_nudge_toggle.is_active() {
             Some(ToolStyle::Nudge)
+        } else if imp.toolstyle_slice_toggle.is_active() {
+            Some(ToolStyle::Slice)
         } else {
             None
         }
@@ -121,6 +129,7 @@ impl RnToolsPage {
             ToolStyle::Zoom => imp.toolstyle_zoom_toggle.set_active(true),
             ToolStyle::Laser => imp.toolstyle_laser_toggle.set_active(true),
             ToolStyle::Nudge => imp.toolstyle_nudge_toggle.set_active(true),
+            ToolStyle::Slice => imp.toolstyle_slice_toggle.set_active(true),
         }
     }
 
@@ -234,6 +243,27 @@ impl RnToolsPage {
             }
         ));
 
+        imp.toolstyle_slice_toggle.connect_toggled(clone!(
+            #[weak]
+            appwindow,
+            move |toggle| {
+                if !toggle.is_active() {
+                    return;
+                }
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .tools_config
+                    .style = ToolStyle::Slice;
+
+                if let Some(canvas) = appwindow.active_tab_canvas() {
+                    let widget_flags = canvas.engine_mut().reinstall_pen_current_style();
+                    canvas.emit_handle_widget_flags(widget_flags);
+                };
+            }
+        ));
+
         imp.nudge_size_scale.connect_value_changed(clone!(
             #[weak]
             appwindow,
@@ -257,6 +287,33 @@ impl RnToolsPage {
             move |menubutton| {
                 if menubutton.is_active() {
                     toolspage.set_tool_style(ToolStyle::Nudge);
+                }
+            }
+        ));
+
+        imp.slice_size_scale.connect_value_changed(clone!(
+            #[weak]
+            appwindow,
+            move |scale| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .tools_config
+                    .slice_tool_config
+                    .set_size(scale.value());
+                if let Some(canvas) = appwindow.active_tab_canvas() {
+                    canvas.queue_draw();
+                }
+            }
+        ));
+
+        imp.slice_size_menubutton.connect_active_notify(clone!(
+            #[weak(rename_to=toolspage)]
+            self,
+            move |menubutton| {
+                if menubutton.is_active() {
+                    toolspage.set_tool_style(ToolStyle::Slice);
                 }
             }
         ));
@@ -345,6 +402,8 @@ impl RnToolsPage {
         let imp = self.imp();
         imp.nudge_size_scale
             .set_value(tools_config.nudge_tool_config.size());
+        imp.slice_size_scale
+            .set_value(tools_config.slice_tool_config.size());
         imp.verticalspace_limit_movement_vertical_bordersrow
             .set_active(
                 tools_config

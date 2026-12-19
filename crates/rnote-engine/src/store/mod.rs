@@ -204,6 +204,13 @@ impl StrokeStore {
         self.set_rendering_dirty_for_strokes(&all_strokes);
     }
 
+    /// Replaces the current strokes with the ones of the history entry, without touching the history.
+    ///
+    /// For tools that need to take back what they did before it was recorded.
+    pub(crate) fn restore_history_entry(&mut self, history_entry: HistoryEntry) {
+        self.import_history_entry(history_entry);
+    }
+
     /// Record the current state and save it in the history.
     pub(crate) fn record(&mut self, _now: Instant) -> WidgetFlags {
         let mut widget_flags = WidgetFlags::default();

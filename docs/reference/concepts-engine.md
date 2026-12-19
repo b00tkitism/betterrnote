@@ -91,6 +91,13 @@ Classes: `nudge::Tool`, `nudge::PullTool`, `nudge::PushTool`, `drawing::NudgeSet
 - **Push, step** (`sub_18093B9B0`): the first stroke found within the radius is kept for the whole gesture. With N the point of that stroke nearest to the pointer P: nothing happens if |N − P| ≥ radius. Otherwise the direction is N − P (the movement direction if they coincide), reversed when the angle between N − P and N − P_previous is more than a quarter turn (the pointer crossed the stroke). A pull adjustment is built at N with the same σ and applied with the delta (P + radius · direction) − N, which puts N on the edge of the circle.
 - Rnote: pull and push are implemented with these formulas. Own choices: the default size (40 px; the reference keeps it in its settings), how Bézier control points follow (interpolated from the two anchors), and pulling the retained raw input at the matching place.
 
+## SLC-001: slice tool (Core, `Input/Slice`)
+
+- **Update** (`sub_180946A70`): runs only when the pointer has moved. It builds a capsule from the previous to the new pointer position with radius = tool size × 0.5 (`sub_18093FCD0`), queries the strokes around the midpoint of the movement, and intersects each with the capsule (`sub_1809490F0`). A stroke that is hit is replaced in the drawing tree by its remaining pieces at the same position (`sub_180943150`, with index-path shifts for the following items).
+- **Highlights**: the cut points are kept as `SliceHighlightPoint { position, time }`; points older than 0.3 s, and points inside the current capsule, are dropped.
+- **End** (`sub_1809453F0`) commits the cut, **cancel** (`sub_180942C80`) reverts it.
+- Rnote: the same capsule sweep and in-place replacement. Own choices: the default size (6 px), how the cut is computed (bisection on the distance to the capsule; exact for lines by convexity, sampled at half the radius for Béziers) and the handling of raw input. The highlights are not implemented.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.

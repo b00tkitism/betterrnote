@@ -6,5 +6,6 @@ mod flip_and_fit;
 mod history_and_files;
 mod layers;
 mod nudge;
+mod slice;
 mod smoothing;
 mod z_order;

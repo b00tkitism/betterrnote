@@ -80,6 +80,46 @@ pub struct BrushStroke {
 }
 
 impl BrushStroke {
+    /// Cuts away the part of the stroke that is nearer than `radius` to the line from `a` to `b`.
+    ///
+    /// Returns `None` when the stroke is not touched, else the pieces that remain (none, when all of it is cut away).
+    pub(crate) fn slice(&self, a: Vector2, b: Vector2, radius: f64) -> Option<Vec<Self>> {
+        use rnote_compose::penpath::slice::slice_path;
+
+        let paths = slice_path(&self.path, a, b, radius)?;
+        // The raw input is cut the same way. It is kept when that gives a piece for every piece of the path.
+        let raw_pieces: Option<Vec<RawInput>> = self.raw_input.as_ref().and_then(|raw| {
+            let raw_path = PenPath::try_from_elements(raw.elements.iter().copied())?;
+            let pieces = match slice_path(&raw_path, a, b, radius) {
+                Some(pieces) => pieces,
+                None => vec![raw_path],
+            };
+            (pieces.len() == paths.len()).then(|| {
+                pieces
+                    .into_iter()
+                    .map(|piece| RawInput {
+                        elements: std::iter::once(piece.start)
+                            .chain(piece.segments.iter().map(|s| s.end()))
+                            .collect(),
+                        smoothness: raw.smoothness,
+                        zoom: raw.zoom,
+                    })
+                    .collect()
+            })
+        });
+        let mut raw_pieces = raw_pieces.map(|pieces| pieces.into_iter());
+        Some(
+            paths
+                .into_iter()
+                .map(|path| {
+                    let mut piece = Self::from_penpath(path, self.style.clone());
+                    piece.raw_input = raw_pieces.as_mut().and_then(|pieces| pieces.next());
+                    piece
+                })
+                .collect(),
+        )
+    }
+
     /// Grabs the stroke at the position on it nearest to `pos`, for nudging.
     ///
     /// Returns the distance of that position to `pos`, and the weights to pass to [`Self::nudge`].
