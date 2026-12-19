@@ -4,14 +4,14 @@ The highest-priority unblocked task comes first.
 
 | ID | Task | Feature | Status |
 |---|---|---|---|
-| T-000 | Pin the reference Concepts version (version resource or about-dialog string in IDA) | — | NOT_STARTED |
+| T-000 | Pin the reference Concepts version | — | DONE (2026.12.2.0 x64; IDA binaries match the installed package by SHA-256, see docs/reference/concepts-engine.md) |
 | T-001 | Gaussian smoothing algorithm and incremental smoother | SMO-001/002/004 | TESTED |
 | T-002 | `PenPathSmoothedBuilder`, `PenPathBuilderType::Smoothed`, `BrushConfig::smoothness`, UI row | SMO-001 | TESTED (engine integration test; launch check passes; drawing not yet checked by hand) |
 | T-003 | Raw input samples on `BrushStroke` (optional serde field, no migration needed) | STR-002 | TESTED |
 | T-004 | Re-smooth selection from raw input | SMO-003 | TESTED |
 | T-005 | Camera rotation (engine) | CAN-006 | TESTED |
 | T-006 | Two-finger rotate gesture and reset rotation | CAN-007/008 | IMPLEMENTED (no touch device to test) |
-| T-007 | Trace where the GaussianParameter `scale` is set in the reference (confirm it is the zoom) | SMO-001 | NOT_STARTED |
+| T-007 | Trace where the GaussianParameter `scale` is set in the reference (confirm it is the zoom) | SMO-001 | PARTIAL: confirmed it is stored per stroke (matches `RawInput::zoom`); the writer is behind unresolved virtual calls |
 | T-008 | History and file round-trip tests | TST-001 | IN_PROGRESS (smoothing undo, raw-input and rotation file round trips done) |
 | T-009 | Benchmark harness (stroke generation, rendering, load/save) | PERF-001 | NOT_STARTED |
 | T-010 | Smoothness increase/decrease shortcuts | SMO-005 | IMPLEMENTED (unit-tested config step; shortcut not tried by hand) |

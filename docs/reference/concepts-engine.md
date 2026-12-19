@@ -4,6 +4,18 @@ These notes record behaviour seen in the Concepts for Windows binaries (`TopHatc
 They describe *what* the reference does: algorithms, formulas and parameters.
 No reference code, assets, icons or data are copied into this project. Every implementation here is written from scratch.
 
+## Pinned reference version
+
+Concepts for Windows, MSIX package `TopHatchInc.Concepts` **2026.12.2.0** (x64), checked 2026-12-18.
+The binaries loaded in IDA are byte-identical to the installed package (SHA-256):
+
+| File | SHA-256 |
+|---|---|
+| `TopHatch.Concepts.Core.dll` | `5cd30999fe255c5e6c193a4f820c96c4310534661eb76388c59b7567bbcf2a43` |
+| `TopHatch.Concepts.dll` | `1adaccdecd97417cb7a1ba7f2f3a81febe66f83d5306ac6e09216ecf062dbae7` |
+
+`TopHatch.Concepts.Core.dll` is the native engine. `TopHatch.Concepts.dll` is the .NET (AOT-compiled) app layer; settings such as `minZoom`/`maxZoom` live there as managed metadata, and their values are not readable from the native code.
+
 ## Engine layout
 
 Concepts Core is a native C++ engine called "FluidEngine" (namespace `th::`) with a WinRT/XAML UI binding.
@@ -45,7 +57,10 @@ Functions: `sub_1803F2040` (incremental update), `sub_1803F51D0` (resampling), `
 Implemented in `crates/rnote-compose/src/penpath/smoothing.rs`.
 Deviations:
 - Samples are interpolated directly at `center ± k·d`, without a stored resampled ring; for open paths this gives the same result.
-- `scale` is taken to be the camera zoom (logical screen pixels per document unit). This is an assumption: the code that sets that field has not been traced yet.
+- `scale` is taken to be the camera zoom when the stroke was drawn (logical screen pixels per document unit). Traced so far (T-007):
+  - `sub_1803F1C90` (smoother update) calls `sub_1803F1950`, which compares the cached parameters with the **stroke's own stored properties** and rebuilds them (`sub_1803F23F0` / `sub_1803F2480`) when they differ: version ← stroke `+44`, smoothness ← a field that depends on the stroke kind byte (`+20`, `+28` or `+40`), closed ← stroke byte `+58`, **scale ← stroke float `+48`** (`sub_1803F1880`).
+  - So the scale is persisted per stroke, not read from the live camera. Re-smoothing an existing stroke uses its stored scale, which is what `RawInput::zoom` does here.
+  - Which value is written to stroke `+48` when a stroke starts was not established: `ActiveStrokeTool`'s constructor (`sub_1807DED40`) obtains its builder through several virtual calls (`sub_1807EA1B0`) that cannot be resolved statically. Using the zoom at stroke start remains an assumption, consistent with the formula (σ and d are divided by it, so smoothing stays constant on screen).
 - Smoothness is clamped to 0.995 so σ stays finite.
 - The per-tool default smoothness lives in the tool database, not in the binary. Rnote's default is 0.25 for now.
 
