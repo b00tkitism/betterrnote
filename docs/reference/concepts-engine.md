@@ -192,3 +192,22 @@ Hub and colour (Core strings): a slot is `Properties(tool, color, opacity, thick
 `shortcutActiveToolOpacityIncrement/Decrement` and `Toggle100Smoothing`, and a `ColorWheelElement` with modes named in
 the app DLL (`HSL`, `RGB`). Rnote's hub shows the same four properties of the tool in use, and the colour belongs to
 the tool in use only.
+
+## Inventory of the reference (for the matrix)
+
+Read from the string tables, names only.
+
+- Commands (Core, `shortcut…`, 67): reset transform/zoom/rotation, zoom to fit/selection, select all/clear/restore,
+  group/ungroup, lock/unlock, delete, duplicate, copy/cut/paste, export/import/quick-clear/print menus, save as, gallery,
+  workspace and brush settings, fullscreen, colour wheel, layers, precision, objects, interface, size/opacity/smoothness
+  of the active tool up/down, tool slots 1–8, picker mode, colour picker, grid, snap, measurement, shape guides (arc,
+  line, square, circle, angle), next/previous layer, layering mode, pan, rotate, zoom, eraser, select, undo, redo, zoom
+  in/out, new file.
+- Settings (app, `CanvasSettings…`): Canvas (background, orientation reset, rotates with device), Grid (type, editing,
+  customization: colour kind, dimension), Artboard (presets), Measurements (drawing scale, units), Stylus (pressure
+  response, preferences, auxiliary action map, eraser action, sliders, toggles), Touch input (finger action, two
+  fingers, tap and hold, draw and hold, multi-tap kinds and options, sliders, toggles).
+- Canvas panels (Core, `…Element@canvas@ui`): Precision, Settings, ToolBar, Library, StatusBar, SelectionMenu, ColorWheel,
+  ContextMenu, Import, Layers, Lesson, PDFPicker, Palettes, Picker, QuickClear, TextEdit, ToolPopUp.
+
+Each item is a row in `FEATURE_PARITY.md`; the rows added from this list name their reference.

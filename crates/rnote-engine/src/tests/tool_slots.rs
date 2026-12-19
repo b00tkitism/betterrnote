@@ -195,3 +195,38 @@ fn the_slots_are_saved_with_the_settings() {
     assert_eq!(old.tool_slots.slots.len(), ToolSlots::COUNT);
     assert_eq!(old.tool_slots.slots[0].kind(), ToolSlotKind::Pen);
 }
+
+#[test]
+fn the_size_and_opacity_of_the_tool_in_use_are_stepped() {
+    let mut engine = Engine::default();
+    let start = engine
+        .config
+        .read()
+        .pens_config
+        .tool_width(PenStyle::Brush)
+        .unwrap();
+    let (width, flags) = engine.step_active_tool_width(2);
+    assert!(flags.refresh_ui);
+    let expected = start * Engine::TOOL_WIDTH_STEP.powi(2);
+    assert!((width.unwrap() - expected).abs() < 1e-9);
+    let (width, _) = engine.step_active_tool_width(-2);
+    assert!((width.unwrap() - start).abs() < 1e-9);
+
+    let (opacity, _) = engine.step_active_tool_opacity(-3);
+    assert_eq!(opacity, Some(0.7));
+    let (opacity, _) = engine.step_active_tool_opacity(5);
+    assert_eq!(opacity, Some(1.0));
+    // Other slots are not touched.
+    let _ = engine.activate_tool_slot(2);
+    assert_eq!(
+        engine.tool_slots().slots[2].opacity().map(|a| a < 1.0),
+        Some(false)
+    );
+
+    // A tool without size or colour.
+    let _ = engine.change_pen_style(PenStyle::Selector);
+    let (width, flags) = engine.step_active_tool_width(1);
+    assert_eq!(width, None);
+    assert!(!flags.refresh_ui);
+    assert_eq!(engine.step_active_tool_opacity(1).0, None);
+}

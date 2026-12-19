@@ -609,6 +609,27 @@ impl Engine {
         self.change_active_tool(|config, style| config.set_tool_width(style, width))
     }
 
+    /// Steps the size of the tool in use up (`steps > 0`) or down, in proportion to the size.
+    pub fn step_active_tool_width(&mut self, steps: i32) -> (Option<f64>, WidgetFlags) {
+        self.change_active_tool(|config, style| {
+            let width = config.tool_width(style)?;
+            config.set_tool_width(style, width * Self::TOOL_WIDTH_STEP.powi(steps))
+        })
+    }
+
+    /// Steps the opacity of the colour of the tool in use up (`steps > 0`) or down, by tenths.
+    pub fn step_active_tool_opacity(&mut self, steps: i32) -> (Option<f64>, WidgetFlags) {
+        self.change_active_tool(|config, style| {
+            let opacity = config.tool_color(style)?.a;
+            // On the grid of tenths, so that the steps come back to round values.
+            let stepped = ((opacity * 10.0).round() + f64::from(steps)) / 10.0;
+            config.set_tool_opacity(style, stepped)
+        })
+    }
+
+    /// The factor one step of [`Self::step_active_tool_width`] changes the size by.
+    pub const TOOL_WIDTH_STEP: f64 = 1.15;
+
     /// Sets the opacity of the colour of the tool in use.
     pub fn set_active_tool_opacity(&mut self, opacity: f64) -> (Option<f64>, WidgetFlags) {
         self.change_active_tool(|config, style| config.set_tool_opacity(style, opacity))

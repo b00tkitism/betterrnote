@@ -83,6 +83,10 @@ The completion percentages at the end are counted from the rows of this table; t
 | INP-010 | Predicted input / prediction correction | PARTIAL | `PenPathModeledBuilder` prediction (ink-stroke-modeler) | — | P2 | |
 | INP-011 | Long-press colour pick / selection | PARTIAL | long-press → context menu | configurable | P2 | |
 | INP-012 | Apple Pencil, S Pen, Surface, Wacom specifics | BLOCKED | — | needs device + platform frontends (PLAT-*) | P2 | Device testing required |
+| INP-013 | Finger action choice (nothing, active tool, pan, select, …) | PARTIAL | touch drawing toggle | the other actions | P2 | reference: `FingerActionKind`, `CanvasSettingsTouchInputFingerAction` |
+| INP-014 | Zoom snap and rotation snap for two fingers | PARTIAL | rotation snap | zoom snap to 100 %/fit | P2 | reference: `CanvasSettingsTouchInputTwoFingers` |
+| INP-015 | Draw and hold to straighten / recognise | NOT_STARTED | shape recognition on release | hold timer while drawing | P2 | reference: `CanvasSettingsTouchInputDrawAndHold`, `DrawAndHoldActivationTime` |
+| INP-016 | Configurable multi-finger taps (2/3/4 fingers) | PARTIAL | two-finger undo, three-finger redo, fixed | choice of action per tap kind | P2 | reference: `CanvasSettingsTouchInputMultiTap(Kind/Option)` |
 
 ## 5. Brush engine
 
@@ -117,6 +121,8 @@ The completion percentages at the end are counted from the rows of this table; t
 | SEL-003 | Invert selection, select by layer/brush/colour/type | TESTED | invert selection, select layer contents (LAY-001), and `Engine::select_similar`: add all strokes of the same colour or the same kind (brush stroke, shape, text, image) to the selection; buttons in the selector arrange popover. 2 tests; buttons not tried by hand | select by brush style | P2 | |
 | SEL-004 | Additive/subtractive selection | TESTED | Shift-click adds a stroke to the selection (upstream) and now also takes a selected one out, groups stay together. 1 test | — | P2 | |
 | SEL-005 | Selection inspector / mixed properties | NOT_STARTED | — | UI panel | P2 | |
+| SEL-006 | Restore the last selection | NOT_STARTED | — | remember keys of the last selection | P3 | reference: `shortcutSelctionRestore` |
+| SEL-007 | Lock / unlock single objects | NOT_STARTED | layer lock only | lock flag per stroke, skipped by selection and erasers | P2 | reference: `shortcutSelectionLock/Unlock` |
 
 ## 8. Transformations
 
@@ -148,6 +154,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | LAY-002 | Visibility / lock / opacity | TESTED | hidden layers are skipped by drawing, selection, eraser and export; locked layers are drawn but can not be selected or erased; opacity applies to the layer as a group on screen and in export. Drawing never lands on a hidden or locked layer | — | P0 | |
 | LAY-003 | Auto layering by brush type | PARTIAL | marker → Highlighter layer | reference "automatic layering" | P2 | |
 | LAY-004 | Merge / duplicate / thumbnails / blend modes | PARTIAL | merge down, duplicate, select layer contents and move selection to layer are implemented and tested (the reference menu: Duplicate, Delete, MergeLayer, SelectLayerContents) | thumbnails, blend modes | P2 | |
+| LAY-005 | Next/previous layer shortcuts, layering mode toggle | NOT_STARTED | active layer chosen in the panel | | P2 | reference: `shortcutLayerNext/Prev`, `shortcutToggleLayeringMode` |
 
 ## 11. Precision
 
@@ -187,6 +194,11 @@ The completion percentages at the end are counted from the rows of this table; t
 | UI-003 | Configurable shortcuts | PARTIAL | fixed GTK accelerators + pen shortcuts | | P2 | |
 | UI-004 | Status indicators (zoom/rotation/layer) | PARTIAL | zoom buttons | rotation, layer | P2 | |
 | UI-005 | Localization infrastructure | IMPLEMENTED (upstream) | gettext `po/` | — | P1 | |
+| UI-006 | Quick clear menu (clear layer, all, masks) | PARTIAL | clear document, clear masks | one menu | P2 | reference: `QuickClearElement`, `shortcutShowQuickclearMenu` |
+| UI-007 | Shortcuts that step the size and opacity of the tool in use; shortcut for the colour wheel | TESTED | `Engine::step_active_tool_width/opacity` (size ×1.15 per step, opacity by tenths, tool in use only); Alt+= / Alt+- and Alt+' / Alt+; ; Alt+C opens the colour wheel; listed in the shortcuts window |  | P1 | reference: `shortcutActiveToolSize/Opacity Increment/Decrement`, `shortcutToggleColorWheel` |
+| UI-008 | Hide the interface / show it again | PARTIAL | fullscreen, sidebar toggle | one toggle that hides all overlays | P2 | reference: `shortcutToggleInterface` |
+| UI-009 | Lessons / interactive tutorials | NOT_STARTED | — | | P3 | reference: `LessonElement` |
+| UI-010 | Precision menu (grid, snap, measure, guides in one place) | PARTIAL | the items are spread over the canvas menu and the tools page | one panel | P2 | reference: `PrecisionElement`, `shortcutTogglePrecision` |
 
 ## 15. Object library, text, images
 
@@ -215,6 +227,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | DOC-001 | Workspace browser, tabs, autosave | IMPLEMENTED (upstream) | `rnote-ui/src/workspacebrowser/` | — | P1 | |
 | DOC-002 | Thumbnail gallery | NOT_STARTED | CLI `thumbnail` command exists | gallery view | P2 | |
 | DOC-003 | Atomic writes / crash recovery | PARTIAL | **new**: saving writes a temporary file and renames it over the document (`rnote_engine::utils::write_file_atomic`), before it truncated the document and wrote in place. 2 tests of the function; saving from the app not tried by hand | autosave / recovery of unsaved work after a crash | P1 | |
+| DOC-004 | Recently deleted drawings (restore) | NOT_STARTED | — | trash folder in the browser | P2 | reference: gallery "Recently Deleted" |
 
 ## 18. Undo/redo
 
@@ -232,7 +245,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 220 (50 compose, 170 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 221 (50 compose, 171 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -243,25 +256,25 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Canvas | 16 | 9 | 5 | 56 % |
 | Rendering | 12 | 5 | 5 | 42 % |
 | Stroke model | 9 | 7 | 2 | 78 % |
-| Input | 12 | 7 | 4 | 58 % |
+| Input | 16 | 7 | 7 | 44 % |
 | Brushes | 7 | 3 | 4 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
-| Selection | 5 | 4 | 0 | 80 % |
+| Selection | 7 | 4 | 0 | 57 % |
 | Transformations | 7 | 6 | 0 | 86 % |
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 1 | 80 % |
-| Layers | 4 | 2 | 2 | 50 % |
+| Layers | 5 | 2 | 2 | 40 % |
 | Precision | 8 | 4 | 3 | 50 % |
 | Measurement | 2 | 0 | 2 | 0 % |
 | Colour | 4 | 3 | 1 | 75 % |
-| Interface | 5 | 3 | 2 | 60 % |
+| Interface | 10 | 4 | 5 | 40 % |
 | Library/Text/Images | 4 | 2 | 0 | 50 % |
 | Import/Export | 6 | 5 | 0 | 83 % |
-| Documents | 3 | 1 | 1 | 33 % |
+| Documents | 4 | 1 | 1 | 25 % |
 | Undo/redo | 2 | 2 | 0 | 100 % |
 | Platforms | 3 | 2 | 0 | 67 % |
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **75** | **34** | **60 %** |
+| **All** | **137** | **76** | **40** | **55 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

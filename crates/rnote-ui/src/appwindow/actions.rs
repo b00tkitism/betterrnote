@@ -257,6 +257,44 @@ impl RnAppWindow {
             ));
             self.add_action(&action);
 
+            // Steps of the size and the opacity of the tool in use.
+            for (name, size_steps, opacity_steps) in [
+                ("tool-size-increase", 1, 0),
+                ("tool-size-decrease", -1, 0),
+                ("tool-opacity-increase", 0, 1),
+                ("tool-opacity-decrease", 0, -1),
+            ] {
+                let action = gio::SimpleAction::new(name, None);
+                action.connect_activate(clone!(
+                    #[weak(rename_to=appwindow)]
+                    self,
+                    move |_, _| {
+                        let Some(canvas) = appwindow.active_tab_canvas() else {
+                            return;
+                        };
+                        let (_, widget_flags) = if size_steps != 0 {
+                            canvas.engine_mut().step_active_tool_width(size_steps)
+                        } else {
+                            canvas.engine_mut().step_active_tool_opacity(opacity_steps)
+                        };
+                        appwindow.handle_widget_flags(widget_flags, &canvas);
+                    }
+                ));
+                self.add_action(&action);
+            }
+
+            let action = gio::SimpleAction::new("color-wheel", None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    if let Some(toolwheel) = appwindow.overlays().toolwheel() {
+                        toolwheel.open_colorwheel(&appwindow);
+                    }
+                }
+            ));
+            self.add_action(&action);
+
             let action = gio::SimpleAction::new("tool-wheel-here", None);
             action.connect_activate(clone!(
                 #[weak(rename_to=appwindow)]
@@ -1610,6 +1648,14 @@ impl RnAppWindow {
             );
         }
         app.set_accels_for_action("win.tool-wheel-here", &["<Ctrl><Shift>space"]);
+        app.set_accels_for_action("win.tool-size-increase", &["<Alt>equal", "<Alt>KP_Add"]);
+        app.set_accels_for_action(
+            "win.tool-size-decrease",
+            &["<Alt>minus", "<Alt>KP_Subtract"],
+        );
+        app.set_accels_for_action("win.tool-opacity-increase", &["<Alt>apostrophe"]);
+        app.set_accels_for_action("win.tool-opacity-decrease", &["<Alt>semicolon"]);
+        app.set_accels_for_action("win.color-wheel", &["<Alt>c"]);
         app.set_accels_for_action("win.pen-style::brush", &["<Ctrl>1", "<Ctrl>KP_1"]);
         app.set_accels_for_action("win.pen-style::shaper", &["<Ctrl>2", "<Ctrl>KP_2"]);
         app.set_accels_for_action("win.pen-style::typewriter", &["<Ctrl>3", "<Ctrl>KP_3"]);
