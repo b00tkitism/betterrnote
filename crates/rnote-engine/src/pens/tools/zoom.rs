@@ -65,8 +65,12 @@ impl ZoomTool {
                 progress: PenProgress::Idle,
             },
             (ToolsState::Active, PenEvent::Down { element, .. }) => {
+                let start_doc_coord = engine_view
+                    .camera
+                    .transform()
+                    .inverse()
+                    .transform_point2(self.start_surface_coord);
                 let total_zoom_old = engine_view.camera.total_zoom();
-                let camera_offset = engine_view.camera.offset();
                 let new_surface_coord =
                     engine_view.camera.transform().transform_point2(element.pos);
                 let offset = new_surface_coord - self.current_surface_coord;
@@ -82,9 +86,11 @@ impl ZoomTool {
 
                     // Translate the camera view so that the start_surface_coord has the same surface position
                     // as before the zoom occurred
-                    let new_camera_offset =
-                        (((camera_offset + self.start_surface_coord) / total_zoom_old) * new_zoom)
-                            - self.start_surface_coord;
+                    let new_camera_offset = engine_view.camera.offset_for_doc_pos_at_surface_pos(
+                        start_doc_coord,
+                        self.start_surface_coord,
+                        new_zoom,
+                    );
                     widget_flags |= engine_view
                         .camera
                         .set_offset(new_camera_offset, engine_view.document);

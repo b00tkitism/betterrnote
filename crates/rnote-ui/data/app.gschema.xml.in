@@ -141,6 +141,14 @@
       <default>false</default>
       <summary>block pinch to zoom</summary>
     </key>
+    <key name="canvas-rotation" type="b">
+      <default>true</default>
+      <summary>rotate the canvas with two-finger gestures</summary>
+    </key>
+    <key name="canvas-rotation-snap" type="b">
+      <default>true</default>
+      <summary>snap the canvas rotation to multiples of 90 degrees when close</summary>
+    </key>
     <key name="respect-borders" type="b">
       <default>false</default>
       <summary>respect borders when pasting</summary>

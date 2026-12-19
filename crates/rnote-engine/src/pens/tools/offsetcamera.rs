@@ -64,6 +64,7 @@ impl OffsetCameraTool {
                 let offset = engine_view.camera.transform().transform_point2(element.pos)
                     - engine_view.camera.transform().transform_point2(self.start);
 
+                let offset = engine_view.camera.surface_delta_to_offset_delta(offset);
                 widget_flags |= engine_view
                     .camera
                     .set_offset(engine_view.camera.offset() - offset, engine_view.document);

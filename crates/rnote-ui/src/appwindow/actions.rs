@@ -69,6 +69,8 @@ impl RnAppWindow {
         self.add_action(&action_redo_stroke);
         let action_zoom_reset = gio::SimpleAction::new("zoom-reset", None);
         self.add_action(&action_zoom_reset);
+        let action_reset_canvas_rotation = gio::SimpleAction::new("reset-canvas-rotation", None);
+        self.add_action(&action_reset_canvas_rotation);
         let action_zoom_fit_width = gio::SimpleAction::new("zoom-fit-width", None);
         self.add_action(&action_zoom_fit_width);
         let action_zoom_real_width = gio::SimpleAction::new("zoom-real-width", None);
@@ -187,6 +189,12 @@ impl RnAppWindow {
         let action_block_pinch_zoom =
             gio::PropertyAction::new("block-pinch-zoom", self, "block-pinch-zoom");
         self.add_action(&action_block_pinch_zoom);
+        let action_canvas_rotation =
+            gio::PropertyAction::new("canvas-rotation", self, "canvas-rotation");
+        self.add_action(&action_canvas_rotation);
+        let action_canvas_rotation_snap =
+            gio::PropertyAction::new("canvas-rotation-snap", self, "canvas-rotation-snap");
+        self.add_action(&action_canvas_rotation_snap);
         let action_respect_borders =
             gio::PropertyAction::new("respect-borders", self, "respect-borders");
         self.add_action(&action_respect_borders);
@@ -669,6 +677,20 @@ impl RnAppWindow {
                     .engine_mut()
                     .camera
                     .set_viewport_center(viewport_center);
+                appwindow.handle_widget_flags(widget_flags, &canvas)
+            }
+        ));
+
+        // Reset canvas rotation
+        action_reset_canvas_rotation.connect_activate(clone!(
+            #[weak(rename_to=appwindow)]
+            self,
+            move |_, _| {
+                let Some(canvas) = appwindow.active_tab_canvas() else {
+                    return;
+                };
+                let mut widget_flags = canvas.engine_mut().camera_set_rotation_w_pivot(0.0, None);
+                widget_flags |= canvas.engine_mut().update_rendering_current_viewport();
                 appwindow.handle_widget_flags(widget_flags, &canvas)
             }
         ));
@@ -1208,6 +1230,10 @@ impl RnAppWindow {
             &["<Ctrl>plus", "<Ctrl>equal", "<Ctrl>KP_Add"],
         );
         app.set_accels_for_action("win.zoom-reset", &["<Ctrl>0", "<Ctrl>KP_0"]);
+        app.set_accels_for_action(
+            "win.reset-canvas-rotation",
+            &["<Ctrl><Alt>0", "<Ctrl><Alt>KP_0"],
+        );
         app.set_accels_for_action("win.zoom-out", &["<Ctrl>minus", "<Ctrl>KP_Subtract"]);
         app.set_accels_for_action("win.import-file", &["<Ctrl><Shift>i"]);
         app.set_accels_for_action("win.undo", &["<Ctrl>z"]);

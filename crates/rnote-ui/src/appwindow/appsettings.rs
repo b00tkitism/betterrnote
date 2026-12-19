@@ -58,6 +58,16 @@ impl RnAppWindow {
             .get_no_changes()
             .build();
 
+        // canvas rotation
+        app_settings
+            .bind("canvas-rotation", self, "canvas-rotation")
+            .get_no_changes()
+            .build();
+        app_settings
+            .bind("canvas-rotation-snap", self, "canvas-rotation-snap")
+            .get_no_changes()
+            .build();
+
         // touch drawing
         app_settings
             .bind("touch-drawing", self, "touch-drawing")

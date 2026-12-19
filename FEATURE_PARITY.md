@@ -24,9 +24,9 @@ The completion percentages at the end are counted from the rows of this table; t
 | CAN-003 | Smooth zoom, zoom to cursor/focal point | IMPLEMENTED (upstream) | `canvaswrapper.rs` ctrl+scroll, `GestureZoom`; `Camera::zoom_w_timeout` | review smoothness vs reference pinch | P0 | Zoom keeps the point under the cursor / pinch centre fixed |
 | CAN-004 | Configurable zoom limits / extreme zoom | PARTIAL | `Camera::ZOOM_MIN=0.2`, `ZOOM_MAX=6.0` hard-coded | make limits configurable, widen range, precision strategy (CAN-005) | P1 | Zoom 0.01..100 without visible jitter |
 | CAN-005 | Large-coordinate precision (floating origin) | NOT_STARTED | f64 doc coords; cairo uses f64 | measure jitter at 1e6..1e9; render relative to viewport origin | P2 | No visible jitter at 1e7 coordinates |
-| CAN-006 | Free canvas rotation | NOT_STARTED | `Camera::transform()` is translate*scale only | add rotation to camera, input mapping, rendering, culling (rotated viewport AABB), snapshot transform | P0 | Canvas rotates freely; drawing/selection/export unaffected (world coordinates) |
-| CAN-007 | Two-finger rotation, combined pan+zoom+rotate | NOT_STARTED | pinch ignores angle (`canvaswrapper.rs`) | use `GestureRotate`/angle delta, combine with zoom gesture | P0 | Simultaneous pan/zoom/rotate about gesture centroid |
-| CAN-008 | Reset rotation / reset zoom | PARTIAL | `zoom-reset` action exists | add `rotation-reset`, snap rotation near 0° (reference behaviour) | P1 | Actions reset camera state, undo not affected |
+| CAN-006 | Free canvas rotation | TESTED | **new**: `Camera::rotation` (radians, serialized with default 0, saved in `.rnote`), rotation about the viewport centre in `transform()` and `transform_for_gtk_snapshot()`, rotated viewport = AABB of the rotated visible rect (culling), rotation-aware `transform_bounds`/`transform_inv_bounds`, pan deltas mapped through the rotation (`surface_delta_to_offset_delta`), zoom tools keep the focal point (`offset_for_doc_pos_at_surface_pos`) | known gaps: offset clamping in fixed-size layouts uses unrotated bounds; cached stroke bitmaps are resampled when rotated (slight blur until a rotation-aware re-render) | P0 | Canvas rotates freely; drawing/selection/export unaffected (world coordinates) |
+| CAN-007 | Two-finger rotation, combined pan+zoom+rotate | IMPLEMENTED | **new**: `GestureRotate` grouped with `GestureZoom` in `canvaswrapper.rs`; one handler pins the document point under the starting centroid to the current centroid while zoom and angle follow the fingers (like the reference `CanvasPinchGesture` update, which sets translation, rotation and scale together and uses a constant rotation when rotation is disabled). Setting `canvas-rotation` turns rotation off | not tested on a touch device (none available) | P0 | Simultaneous pan/zoom/rotate about gesture centroid |
+| CAN-008 | Reset rotation / reset zoom | IMPLEMENTED | `zoom-reset`; **new** `win.reset-canvas-rotation` (Ctrl+Alt+0, canvas menu); rotation snapping to multiples of 90° at the end of a pinch when within 5° (setting `canvas-rotation-snap`, cf. the reference `canvasRotationSnapEnabled`; the reference threshold was not found, 5° is our choice) | — | P1 | Actions reset camera state, undo not affected |
 | CAN-009 | Fit drawing / selection / artboard to viewport | PARTIAL | `zoom-fit-width` only | fit content bounds, selection bounds, artboard | P1 | Bounds fill viewport with margin |
 | CAN-010 | Saved viewports / bookmarks | NOT_STARTED | camera saved per document only | named bookmarks in document | P2 | Bookmarks persist in file, restore exact camera |
 | CAN-011 | Artboards (multiple, custom size, orientation) | PARTIAL | fixed-size pages (`Layout::FixedSize`) | artboard objects independent of layout, export per artboard | P1 | Create/resize/rotate artboards; export each |
@@ -58,10 +58,10 @@ The completion percentages at the end are counted from the rows of this table; t
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | STR-001 | Unique stroke ID, drawing order | IMPLEMENTED (upstream) | slotmap `StrokeKey`, `ChronoComponent` | stable persistent IDs across save/load | P1 | |
-| STR-002 | Original input samples retained | NOT_STARTED | only processed path stored | store raw `Element`s (+ time) in `BrushStroke`, versioned format migration | P0 | Raw input survives save/load; re-smoothing reproducible |
+| STR-002 | Original input samples retained | TESTED | **new**: `BrushStroke::raw_input: Option<RawInput>` (raw elements, smoothness, start zoom), set by the Smoothed builder, sliced by the eraser, transformed with the stroke; optional serde field, so older files load unchanged | timestamps (STR-003) | P0 | Raw input survives save/load; re-smoothing reproducible |
 | STR-003 | Tilt, azimuth, velocity, timestamps per sample | NOT_STARTED | `Element {pos, pressure}` | extend `Element` (serde default), read GDK axes | P1 | Values round-trip through file |
 | STR-004 | Post-drawing brush / colour / width / opacity change | PARTIAL | selection colour change exists | width/opacity/brush replacement on selection | P1 | Undoable, preserves geometry |
-| STR-005 | Post-drawing smoothing change | NOT_STARTED | — | needs STR-002 + SMO-001 | P1 | Changing smoothness on selection regenerates path from raw input |
+| STR-005 | Post-drawing smoothing change | TESTED | **new**: `Engine::change_selection_smoothness` (undoable, slider drags coalesce into one history entry), selector popover with a smoothness slider | — | P1 | Changing smoothness on selection regenerates path from raw input |
 | STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
 | STR-007 | Tapering, caps, joins | PARTIAL | `LineCap::{Straight, Rounded}` | taper start/end | P2 | |
 | STR-008 | Stroke splitting at exact intersection | PARTIAL | eraser split at segment boundaries | exact intersection split (SLC-001) | P1 | |
@@ -102,7 +102,7 @@ The completion percentages at the end are counted from the rows of this table; t
 |---|---|---|---|---|---|---|
 | SMO-001 | Adjustable 0–100 % smoothing (Gaussian, reference algorithm) | TESTED | **new**: `rnote-compose/src/penpath/smoothing.rs`, `builders/penpathsmoothedbuilder.rs`, `PenPathBuilderType::Smoothed`, `BrushConfig::smoothness`, UI row in `brushpage.ui` | manual tuning on device | P0 | σ = (1/(1−s)−1)·30 px / zoom; sample spacing min(5 px, σ); kernel ±3σ; endpoints kept; smoothness constant in screen space; stable prefix committed while drawing; high values → near-straight line |
 | SMO-002 | Real-time smoothing without lag | TESTED | incremental smoother commits elements > 3σ behind the pen; tail previewed | latency measurement (PERF-*) | P0 | Preview follows pen with no added latency |
-| SMO-003 | Post-drawing smoothing | NOT_STARTED | — | needs STR-002 | P1 | |
+| SMO-003 | Post-drawing smoothing | TESTED | see STR-005; `BrushStroke::resmooth` | — | P1 | |
 | SMO-004 | Pressure smoothing | TESTED | pressure averaged by the same kernel | — | P1 | |
 | SMO-005 | Smoothness shortcuts (increase/decrease) | NOT_STARTED | — | reference has `shortcutActiveToolSmoothnessIncrement/Decrement` | P2 | |
 | SMO-006 | Visvalingam simplification | NOT_STARTED | — | reference has `VisvalingamSmoother` | P2 | |
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | NOT_STARTED | see PERFORMANCE.md | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 17 (14 compose, 3 engine) | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 41 (14 compose, 27 engine) | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -240,12 +240,12 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 
 | Area | Rows | Done | Partial | % done |
 |---|---|---|---|---|
-| Canvas | 16 | 5 | 6 | 31 % |
+| Canvas | 16 | 8 | 5 | 50 % |
 | Rendering | 12 | 5 | 3 | 42 % |
-| Stroke model | 9 | 1 | 4 | 11 % |
+| Stroke model | 9 | 3 | 4 | 33 % |
 | Input | 12 | 5 | 4 | 42 % |
 | Brushes | 7 | 3 | 2 | 43 % |
-| Smoothing | 7 | 4 | 0 | 57 % |
+| Smoothing | 7 | 5 | 0 | 71 % |
 | Selection | 5 | 2 | 0 | 40 % |
 | Transformations | 7 | 2 | 0 | 29 % |
 | Nudge/Slice/Eraser/Masks | 5 | 1 | 1 | 20 % |
@@ -262,5 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 0 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
+| **All** | **124** | **50** | **28** | **40 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

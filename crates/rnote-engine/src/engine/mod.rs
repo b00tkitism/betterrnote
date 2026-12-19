@@ -695,6 +695,38 @@ impl Engine {
         widget_flags | self.doc_expand_autoexpand()
     }
 
+    /// Set the view rotation (radians), keeping the document position under `pivot` (in surface coordinates)
+    /// at the same place on the surface. Pass `None` to rotate around the viewport center.
+    ///
+    /// Background and content rendering then need to be updated.
+    pub fn camera_set_rotation_w_pivot(
+        &mut self,
+        rotation: f64,
+        pivot: Option<Vector2>,
+    ) -> WidgetFlags {
+        let pivot = pivot.unwrap_or(self.camera.size() * 0.5);
+        let pivot_doc = self.camera.transform().inverse().transform_point2(pivot);
+        let mut widget_flags = self.camera.set_rotation(rotation);
+        let offset = self.camera.offset_for_doc_pos_at_surface_pos(
+            pivot_doc,
+            pivot,
+            self.camera.total_zoom(),
+        );
+        widget_flags |= self.camera_set_offset_expand(offset);
+        widget_flags
+    }
+
+    /// Snap the view rotation onto the closest multiple of 90 degrees if it is close to it.
+    ///
+    /// Background and content rendering then need to be updated.
+    pub fn camera_snap_rotation(&mut self, pivot: Option<Vector2>) -> WidgetFlags {
+        let snapped = Camera::snapped_rotation(self.camera.rotation());
+        if snapped == self.camera.rotation() {
+            return WidgetFlags::default();
+        }
+        self.camera_set_rotation_w_pivot(snapped, pivot)
+    }
+
     /// Update the viewport size of the camera.
     ///
     /// Background and content rendering then need to be updated.

@@ -149,6 +149,14 @@ impl RnAppWindow {
         self.set_property("righthanded", righthanded.to_value());
     }
 
+    pub(crate) fn canvas_rotation(&self) -> bool {
+        self.property::<bool>("canvas-rotation")
+    }
+
+    pub(crate) fn canvas_rotation_snap(&self) -> bool {
+        self.property::<bool>("canvas-rotation-snap")
+    }
+
     #[allow(unused)]
     pub(crate) fn block_pinch_zoom(&self) -> bool {
         self.property::<bool>("block-pinch-zoom")

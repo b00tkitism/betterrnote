@@ -3,8 +3,8 @@ use crate::{RnAppWindow, RnCanvas, RnContextMenu, canvas::reject_pointer_input};
 use gtk4::{
     CompositeTemplate, CornerType, EventControllerMotion, EventControllerScroll,
     EventControllerScrollFlags, EventSequenceState, GestureClick, GestureDrag, GestureLongPress,
-    GestureZoom, PropagationPhase, ScrolledWindow, Widget, gdk, glib, glib::clone, graphene,
-    prelude::*, subclass::prelude::*,
+    GestureRotate, GestureZoom, PropagationPhase, ScrolledWindow, Widget, gdk, glib, glib::clone,
+    graphene, prelude::*, subclass::prelude::*,
 };
 use once_cell::sync::Lazy;
 use p2d::math::Vector2;
@@ -40,6 +40,7 @@ mod imp {
         pub(crate) pointer_motion_controller: EventControllerMotion,
         pub(crate) canvas_drag_gesture: GestureDrag,
         pub(crate) canvas_zoom_gesture: GestureZoom,
+        pub(crate) canvas_rotate_gesture: GestureRotate,
         pub(crate) canvas_multi_press_gesture: GestureClick,
         pub(crate) canvas_zoom_scroll_controller: EventControllerScroll,
         pub(crate) canvas_mouse_drag_middle_gesture: GestureDrag,
@@ -74,6 +75,11 @@ mod imp {
 
             let canvas_zoom_gesture = GestureZoom::builder()
                 .name("canvas_zoom_gesture")
+                .propagation_phase(PropagationPhase::Capture)
+                .build();
+
+            let canvas_rotate_gesture = GestureRotate::builder()
+                .name("canvas_rotate_gesture")
                 .propagation_phase(PropagationPhase::Capture)
                 .build();
 
@@ -139,6 +145,7 @@ mod imp {
                 pointer_motion_controller,
                 canvas_drag_gesture,
                 canvas_zoom_gesture,
+                canvas_rotate_gesture,
                 canvas_multi_press_gesture,
                 canvas_zoom_scroll_controller,
                 canvas_mouse_drag_middle_gesture,
@@ -182,6 +189,8 @@ mod imp {
             self.scroller
                 .add_controller(self.canvas_zoom_gesture.clone());
             self.scroller
+                .add_controller(self.canvas_rotate_gesture.clone());
+            self.scroller
                 .add_controller(self.canvas_multi_press_gesture.clone());
             self.scroller
                 .add_controller(self.canvas_zoom_scroll_controller.clone());
@@ -198,6 +207,9 @@ mod imp {
 
             // group
             self.touch_two_finger_long_press_gesture
+                .group_with(&self.canvas_zoom_gesture);
+            // Zooming and rotating share the same touch sequences, so they can happen simultaneously.
+            self.canvas_rotate_gesture
                 .group_with(&self.canvas_zoom_gesture);
 
             self.setup_input();
@@ -295,13 +307,87 @@ mod imp {
 
     impl WidgetImpl for RnCanvasWrapper {}
 
+    /// State of a two-finger zoom/rotate/pan gesture.
+    #[derive(Debug, Clone, Copy, Default)]
+    pub(crate) struct PinchState {
+        zoom_begin: f64,
+        new_zoom: f64,
+        rotation_begin: f64,
+        /// The document position under the gesture center when the gesture began.
+        doc_anchor: Option<Vector2>,
+        last_center: Option<Vector2>,
+        rotation_enabled: bool,
+        snap_enabled: bool,
+    }
+
     impl RnCanvasWrapper {
+        fn pinch_update(&self, pinch: &Cell<PinchState>) {
+            let mut state = pinch.get();
+            let canvas = &self.canvas;
+            let scale = self.canvas_zoom_gesture.scale_delta();
+            let zoom = state.zoom_begin * scale;
+            if (Camera::ZOOM_MIN..=Camera::ZOOM_MAX).contains(&zoom) {
+                state.new_zoom = zoom;
+            }
+
+            let mut widget_flags = canvas.engine_mut().zoom_w_timeout(state.new_zoom);
+
+            if state.rotation_enabled {
+                let rotation = state.rotation_begin + self.canvas_rotate_gesture.angle_delta();
+                widget_flags |= canvas.engine_mut().camera.set_rotation(rotation);
+            }
+
+            if let Some(center) = self
+                .canvas_zoom_gesture
+                .bounding_box_center()
+                .map(|(x, y)| Vector2::new(x, y))
+            {
+                let anchor = *state.doc_anchor.get_or_insert_with(|| {
+                    canvas
+                        .engine_ref()
+                        .camera
+                        .transform()
+                        .inverse()
+                        .transform_point2(center)
+                });
+                state.last_center = Some(center);
+                let new_offset = canvas
+                    .engine_ref()
+                    .camera
+                    .offset_for_doc_pos_at_surface_pos(anchor, center, state.new_zoom);
+                widget_flags |= canvas.engine_mut().camera_set_offset_expand(new_offset);
+            }
+
+            pinch.set(state);
+            canvas.emit_handle_widget_flags(widget_flags);
+        }
+
+        fn pinch_end(&self, pinch: &Cell<PinchState>) {
+            // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/187
+            self.workaround_restore_kinetic_scrolling();
+
+            let state = pinch.get();
+            let mut widget_flags = rnote_engine::WidgetFlags::default();
+            if state.rotation_enabled && state.snap_enabled {
+                widget_flags |= self
+                    .canvas
+                    .engine_mut()
+                    .camera_snap_rotation(state.last_center);
+            }
+            widget_flags |= self.canvas.engine_mut().update_rendering_current_viewport();
+            self.canvas.emit_handle_widget_flags(widget_flags);
+        }
+
         fn canvas_zoom_gesture_update(&self) {
             if !self.block_pinch_zoom.get() && !self.canvas.touch_drawing() {
                 self.canvas_zoom_gesture
                     .set_propagation_phase(PropagationPhase::Capture);
+                self.canvas_rotate_gesture
+                    .set_propagation_phase(PropagationPhase::Capture);
             } else {
                 self.canvas_zoom_gesture
+                    .set_propagation_phase(PropagationPhase::None);
+                self.canvas_rotate_gesture
                     .set_propagation_phase(PropagationPhase::None);
             }
         }
@@ -381,7 +467,6 @@ mod imp {
                         };
 
                         if (Camera::ZOOM_MIN..=Camera::ZOOM_MAX).contains(&new_zoom) {
-                            let camera_offset = canvas.engine_ref().camera.offset();
                             let camera_size = canvas.engine_ref().camera.size();
                             let screen_offset = canvaswrapper
                                 .imp()
@@ -394,9 +479,20 @@ mod imp {
                                     p.to_p2d_vec()
                                 })
                                 .unwrap_or_else(|| camera_size * 0.5);
-                            let new_camera_offset = (((camera_offset + screen_offset) / old_zoom)
-                                * new_zoom)
-                                - screen_offset;
+                            let doc_pos = canvas
+                                .engine_ref()
+                                .camera
+                                .transform()
+                                .inverse()
+                                .transform_point2(screen_offset);
+                            let new_camera_offset = canvas
+                                .engine_ref()
+                                .camera
+                                .offset_for_doc_pos_at_surface_pos(
+                                    doc_pos,
+                                    screen_offset,
+                                    new_zoom,
+                                );
 
                             let mut widget_flags = canvas.engine_mut().zoom_w_timeout(new_zoom);
                             widget_flags |= canvas
@@ -443,7 +539,11 @@ mod imp {
                     obj,
                     move |_, x, y| {
                         let canvas = canvaswrapper.canvas();
-                        let new_offset = touch_drag_start.get() - Vector2::new(x, y);
+                        let new_offset = touch_drag_start.get()
+                            - canvas
+                                .engine_ref()
+                                .camera
+                                .surface_delta_to_offset_delta(Vector2::new(x, y));
                         let widget_flags = canvas.engine_mut().camera_set_offset_expand(new_offset);
                         canvas.emit_handle_widget_flags(widget_flags);
                     }
@@ -497,7 +597,11 @@ mod imp {
                         obj,
                         move |_, x, y| {
                             let canvas = canvaswrapper.canvas();
-                            let new_offset = mouse_drag_start.get() - Vector2::new(x, y);
+                            let new_offset = mouse_drag_start.get()
+                                - canvas
+                                    .engine_ref()
+                                    .camera
+                                    .surface_delta_to_offset_delta(Vector2::new(x, y));
                             let widget_flags =
                                 canvas.engine_mut().camera_set_offset_expand(new_offset);
                             canvas.emit_handle_widget_flags(widget_flags);
@@ -519,25 +623,16 @@ mod imp {
                     ));
             }
 
-            // Canvas gesture zooming with dragging
+            // Canvas gesture zooming, rotating and panning with two fingers.
+            //
+            // The document position under the gesture center at the beginning stays under the current gesture center,
+            // while zoom and rotation follow the fingers, like a similarity transform of the two touch points.
             {
-                let prev_scale = Rc::new(Cell::new(1_f64));
-                let zoom_begin = Rc::new(Cell::new(1_f64));
-                let new_zoom = Rc::new(Cell::new(1.0));
-                let bbcenter_begin: Rc<Cell<Option<Vector2>>> = Rc::new(Cell::new(None));
-                let offset_begin = Rc::new(Cell::new(Vector2::ZERO));
+                let pinch = Rc::new(Cell::new(PinchState::default()));
 
                 self.canvas_zoom_gesture.connect_begin(clone!(
                     #[strong]
-                    zoom_begin,
-                    #[strong]
-                    new_zoom,
-                    #[strong]
-                    prev_scale,
-                    #[strong]
-                    bbcenter_begin,
-                    #[strong]
-                    offset_begin,
+                    pinch,
                     #[weak(rename_to=canvaswrapper)]
                     obj,
                     move |gesture, _| {
@@ -546,100 +641,68 @@ mod imp {
                         // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/187
                         canvaswrapper.imp().workaround_disable_kinetic_scrolling();
 
-                        let current_zoom = canvaswrapper.canvas().engine_ref().camera.total_zoom();
-
-                        zoom_begin.set(current_zoom);
-                        new_zoom.set(current_zoom);
-                        prev_scale.set(1.0);
-
-                        bbcenter_begin.set(
-                            gesture
-                                .bounding_box_center()
-                                .map(|(x, y)| Vector2::new(x, y)),
-                        );
-                        offset_begin.set(canvaswrapper.canvas().engine_ref().camera.offset());
+                        let appwindow = canvaswrapper.root().and_downcast::<RnAppWindow>();
+                        let canvas = canvaswrapper.canvas();
+                        let camera = &canvas.engine_ref().camera;
+                        let center = gesture
+                            .bounding_box_center()
+                            .map(|(x, y)| Vector2::new(x, y));
+                        pinch.set(PinchState {
+                            zoom_begin: camera.total_zoom(),
+                            new_zoom: camera.total_zoom(),
+                            rotation_begin: camera.rotation(),
+                            doc_anchor: center
+                                .map(|c| camera.transform().inverse().transform_point2(c)),
+                            last_center: center,
+                            rotation_enabled: appwindow
+                                .as_ref()
+                                .is_none_or(|a| a.canvas_rotation()),
+                            snap_enabled: appwindow
+                                .as_ref()
+                                .is_none_or(|a| a.canvas_rotation_snap()),
+                        });
                     }
                 ));
 
                 self.canvas_zoom_gesture.connect_scale_changed(clone!(
                     #[strong]
-                    zoom_begin,
-                    #[strong]
-                    new_zoom,
-                    #[strong]
-                    prev_scale,
-                    #[strong]
-                    bbcenter_begin,
-                    #[strong]
-                    offset_begin,
+                    pinch,
                     #[weak(rename_to=canvaswrapper)]
                     obj,
-                    move |gesture, scale| {
-                        let canvas = canvaswrapper.canvas();
+                    move |_, _| {
+                        canvaswrapper.imp().pinch_update(&pinch);
+                    }
+                ));
 
-                        if (Camera::ZOOM_MIN..=Camera::ZOOM_MAX)
-                            .contains(&(zoom_begin.get() * scale))
-                        {
-                            new_zoom.set(zoom_begin.get() * scale);
-                            prev_scale.set(scale);
+                self.canvas_rotate_gesture.connect_angle_changed(clone!(
+                    #[strong]
+                    pinch,
+                    #[weak(rename_to=canvaswrapper)]
+                    obj,
+                    move |_, _, _| {
+                        if canvaswrapper.imp().canvas_zoom_gesture.is_recognized() {
+                            canvaswrapper.imp().pinch_update(&pinch);
                         }
-
-                        let mut widget_flags = canvas.engine_mut().zoom_w_timeout(new_zoom.get());
-
-                        if let Some(bbcenter_current) = gesture
-                            .bounding_box_center()
-                            .map(|(x, y)| Vector2::new(x, y))
-                        {
-                            let bbcenter_begin = if let Some(bbcenter_begin) = bbcenter_begin.get()
-                            {
-                                bbcenter_begin
-                            } else {
-                                // Set the center if not set by gesture begin handler
-                                bbcenter_begin.set(Some(bbcenter_current));
-                                bbcenter_current
-                            };
-                            let bbcenter_delta =
-                                bbcenter_current - bbcenter_begin * prev_scale.get();
-                            let new_offset = offset_begin.get() * prev_scale.get() - bbcenter_delta;
-                            widget_flags |=
-                                canvas.engine_mut().camera_set_offset_expand(new_offset);
-                        }
-
-                        canvas.emit_handle_widget_flags(widget_flags);
                     }
                 ));
 
                 self.canvas_zoom_gesture.connect_end(clone!(
+                    #[strong]
+                    pinch,
                     #[weak(rename_to=canvaswrapper)]
                     obj,
                     move |_gesture, _event_sequence| {
-                        // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/187
-                        canvaswrapper.imp().workaround_restore_kinetic_scrolling();
-
-                        let widget_flags = canvaswrapper
-                            .canvas()
-                            .engine_mut()
-                            .update_rendering_current_viewport();
-                        canvaswrapper
-                            .canvas()
-                            .emit_handle_widget_flags(widget_flags);
+                        canvaswrapper.imp().pinch_end(&pinch);
                     }
                 ));
 
                 self.canvas_zoom_gesture.connect_cancel(clone!(
+                    #[strong]
+                    pinch,
                     #[weak(rename_to=canvaswrapper)]
                     obj,
                     move |_gesture, _event_sequence| {
-                        // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/187
-                        canvaswrapper.imp().workaround_restore_kinetic_scrolling();
-
-                        let widget_flags = canvaswrapper
-                            .canvas()
-                            .engine_mut()
-                            .update_rendering_current_viewport();
-                        canvaswrapper
-                            .canvas()
-                            .emit_handle_widget_flags(widget_flags);
+                        canvaswrapper.imp().pinch_end(&pinch);
                     }
                 ));
             }
@@ -675,7 +738,11 @@ mod imp {
                     obj,
                     move |_, offset_x, offset_y| {
                         let canvas = canvaswrapper.canvas();
-                        let new_offset = offset_start.get() - Vector2::new(offset_x, offset_y);
+                        let new_offset = offset_start.get()
+                            - canvas
+                                .engine_ref()
+                                .camera
+                                .surface_delta_to_offset_delta(Vector2::new(offset_x, offset_y));
                         let widget_flags = canvas.engine_mut().camera_set_offset_expand(new_offset);
                         canvas.emit_handle_widget_flags(widget_flags);
                     }
