@@ -273,6 +273,24 @@ impl Content for BrushStroke {
                         }
                     }
                 }
+                Style::Stamp(options) => {
+                    let image = Image::gen_with_piet(
+                        |piet_cx| {
+                            self.path.draw_composed(piet_cx, options);
+                            Ok(())
+                        },
+                        bounds,
+                        image_scale,
+                    );
+
+                    match image {
+                        Ok(image) => vec![image],
+                        Err(e) => {
+                            error!("Generating images for brushstroke failed , Err: {e:?}");
+                            vec![]
+                        }
+                    }
+                }
             }
         } else {
             match &self.style {
@@ -335,6 +353,35 @@ impl Content for BrushStroke {
 
                     images
                 }
+                Style::Stamp(options) => {
+                    let mut images = Vec::with_capacity(self.path.segments.len());
+
+                    // The length of the path before the segment: the stamps continue where the last segment ended.
+                    let mut offset = 0.0;
+                    let mut prev = self.path.start;
+                    for seg in self.path.segments.iter() {
+                        let seg_path = PenPath::new_w_segments(prev, [*seg]);
+                        let image = Image::gen_with_piet(
+                            |piet_cx| {
+                                seg_path.draw_stamped_part(piet_cx, options, offset);
+                                Ok(())
+                            },
+                            seg_path.composed_bounds(options),
+                            image_scale,
+                        );
+                        match image {
+                            Ok(image) => images.push(image),
+                            Err(e) => {
+                                error!("generating images for brushstroke failed , Err: {e:?}");
+                            }
+                        }
+
+                        offset += rnote_compose::style::stamp::followed_length(prev, &[*seg]);
+                        prev = seg.end();
+                    }
+
+                    images
+                }
             }
         };
 
@@ -387,6 +434,7 @@ impl Drawable for BrushStroke {
                 unimplemented!()
             }
             Style::Textured(options) => self.path.draw_composed(cx, options),
+            Style::Stamp(options) => self.path.draw_composed(cx, options),
         };
 
         cx.restore().map_err(|e| anyhow::anyhow!("{e:?}"))?;
@@ -400,6 +448,7 @@ impl Shapeable for BrushStroke {
             Style::Smooth(options) => self.path.composed_bounds(options),
             Style::Rough(_options) => unimplemented!(),
             Style::Textured(options) => self.path.composed_bounds(options),
+            Style::Stamp(options) => self.path.composed_bounds(options),
         }
     }
 
@@ -639,6 +688,32 @@ impl BrushStroke {
                         Ok(())
                     },
                     range_path.composed_bounds(&options),
+                    image_scale,
+                )?;
+
+                Some(image)
+            }
+            Style::Stamp(options) => {
+                let first = self.path.segments.len().saturating_sub(n_last_segments);
+                let start_el = first
+                    .checked_sub(1)
+                    .and_then(|i| self.path.segments.get(i))
+                    .map(|s| s.end())
+                    .unwrap_or(self.path.start);
+                let range_path =
+                    PenPath::new_w_segments(start_el, self.path.segments[first..].iter().copied());
+                // The stamps continue where the part before ended.
+                let offset = rnote_compose::style::stamp::followed_length(
+                    self.path.start,
+                    &self.path.segments[..first],
+                );
+
+                let image = Image::gen_with_piet(
+                    |piet_cx| {
+                        range_path.draw_stamped_part(piet_cx, options, offset);
+                        Ok(())
+                    },
+                    range_path.composed_bounds(options),
                     image_scale,
                 )?;
 

@@ -932,6 +932,19 @@ impl RnAppWindow {
                                 .colorpicker()
                                 .set_stroke_color(gdk::RGBA::from_compose_color(stroke_color));
                         }
+                        BrushStyle::Stamp => {
+                            let stroke_color = self
+                                .engine_config()
+                                .read()
+                                .pens_config
+                                .brush_config
+                                .stamp_options
+                                .stroke_color
+                                .unwrap_or(Color::TRANSPARENT);
+                            self.overlays()
+                                .colorpicker()
+                                .set_stroke_color(gdk::RGBA::from_compose_color(stroke_color));
+                        }
                     }
                 }
                 PenStyle::Shaper => {

@@ -8,6 +8,7 @@ use gtk4::{
 use num_traits::cast::ToPrimitive;
 use rnote_compose::builders::PenPathBuilderType;
 use rnote_compose::style::PressureCurve;
+use rnote_compose::style::stamp::StampPreset;
 use rnote_compose::style::textured::{TexturedDotsDistribution, TexturedOptions};
 use rnote_engine::pens::pensconfig::BrushConfig;
 use rnote_engine::pens::pensconfig::brushconfig::{BrushStyle, SolidOptions};
@@ -24,6 +25,16 @@ mod imp {
         pub(crate) brushstyle_marker_toggle: TemplateChild<ToggleButton>,
         #[template_child]
         pub(crate) brushstyle_textured_toggle: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(crate) brushstyle_stamp_toggle: TemplateChild<ToggleButton>,
+        #[template_child]
+        pub(crate) stampstyle_preset_row: TemplateChild<adw::ComboRow>,
+        #[template_child]
+        pub(crate) stampstyle_flow_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub(crate) stampstyle_spacing_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub(crate) stampstyle_scatter_row: TemplateChild<adw::SpinRow>,
         #[template_child]
         pub(crate) brushconfig_menubutton: TemplateChild<MenuButton>,
         #[template_child]
@@ -119,6 +130,8 @@ impl RnBrushPage {
             Some(BrushStyle::Solid)
         } else if self.imp().brushstyle_textured_toggle.is_active() {
             Some(BrushStyle::Textured)
+        } else if self.imp().brushstyle_stamp_toggle.is_active() {
+            Some(BrushStyle::Stamp)
         } else {
             None
         }
@@ -129,6 +142,7 @@ impl RnBrushPage {
             BrushStyle::Marker => self.imp().brushstyle_marker_toggle.set_active(true),
             BrushStyle::Solid => self.imp().brushstyle_solid_toggle.set_active(true),
             BrushStyle::Textured => self.imp().brushstyle_textured_toggle.set_active(true),
+            BrushStyle::Stamp => self.imp().brushstyle_stamp_toggle.set_active(true),
         }
     }
 
@@ -173,6 +187,18 @@ impl RnBrushPage {
                     .pens_config
                     .brush_config
                     .textured_options
+                    .stroke_width;
+                self.imp()
+                    .stroke_width_picker
+                    .set_stroke_width(stroke_width);
+            }
+            BrushStyle::Stamp => {
+                let stroke_width = appwindow
+                    .engine_config()
+                    .read()
+                    .pens_config
+                    .brush_config
+                    .stamp_options
                     .stroke_width;
                 self.imp()
                     .stroke_width_picker
@@ -308,6 +334,15 @@ impl RnBrushPage {
                                 .textured_options
                                 .stroke_width = stroke_width;
                         }
+                        BrushStyle::Stamp => {
+                            appwindow
+                                .engine_config()
+                                .write()
+                                .pens_config
+                                .brush_config
+                                .stamp_options
+                                .stroke_width = stroke_width;
+                        }
                     }
                 }
             ),
@@ -365,6 +400,94 @@ impl RnBrushPage {
                 };
 
                 brushpage.apply_brush_style_selection(&appwindow, brush_style);
+            }
+        ));
+
+        imp.brushstyle_stamp_toggle.connect_toggled(clone!(
+            #[weak(rename_to=brushpage)]
+            self,
+            #[weak]
+            appwindow,
+            move |toggle| {
+                if !toggle.is_active() {
+                    return;
+                }
+
+                let Some(brush_style) = brushpage.brush_style() else {
+                    return;
+                };
+
+                brushpage.apply_brush_style_selection(&appwindow, brush_style);
+            }
+        ));
+
+        // The natural (stamp) style
+        imp.stampstyle_preset_row.connect_selected_notify(clone!(
+            #[weak(rename_to=brushpage)]
+            self,
+            #[weak]
+            appwindow,
+            move |row| {
+                let Ok(preset) = StampPreset::try_from(row.selected()) else {
+                    return;
+                };
+                // Showing the values of the config also selects its preset: nothing to apply then.
+                if appwindow
+                    .engine_config()
+                    .read()
+                    .pens_config
+                    .brush_config
+                    .stamp_preset
+                    == preset
+                {
+                    return;
+                }
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .apply_stamp_preset(preset);
+                brushpage.refresh_stamp_rows(&appwindow);
+            }
+        ));
+        imp.stampstyle_flow_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .stamp_options
+                    .flow = (row.value() / 100.0).clamp(0.01, 1.0);
+            }
+        ));
+        imp.stampstyle_spacing_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .stamp_options
+                    .spacing = (row.value() / 100.0).clamp(0.02, 2.0);
+            }
+        ));
+        imp.stampstyle_scatter_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .stamp_options
+                    .scatter = (row.value() / 100.0).clamp(0.0, 2.0);
             }
         ));
 
@@ -574,6 +697,34 @@ impl RnBrushPage {
                 imp.stroke_width_picker
                     .set_stroke_width(brush_config.textured_options.stroke_width);
             }
+            BrushStyle::Stamp => {
+                imp.stroke_width_picker
+                    .set_stroke_width(brush_config.stamp_options.stroke_width);
+            }
+        }
+        self.refresh_stamp_rows(appwindow);
+    }
+
+    /// Shows the values of the natural (stamp) style, and its width when it is the current style.
+    fn refresh_stamp_rows(&self, appwindow: &RnAppWindow) {
+        let imp = self.imp();
+        let brush_config = appwindow
+            .engine_config()
+            .read()
+            .pens_config
+            .brush_config
+            .clone();
+        let options = &brush_config.stamp_options;
+        imp.stampstyle_preset_row
+            .set_selected(brush_config.stamp_preset.to_u32().unwrap_or(0));
+        imp.stampstyle_flow_row.set_value(options.flow * 100.0);
+        imp.stampstyle_spacing_row
+            .set_value(options.spacing * 100.0);
+        imp.stampstyle_scatter_row
+            .set_value(options.scatter * 100.0);
+        if brush_config.style == BrushStyle::Stamp {
+            imp.stroke_width_picker
+                .set_stroke_width(options.stroke_width);
         }
     }
 }

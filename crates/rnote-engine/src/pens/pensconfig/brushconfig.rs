@@ -5,6 +5,7 @@ use rnote_compose::Style;
 use rnote_compose::builders::PenPathBuilderType;
 use rnote_compose::style::PressureCurve;
 use rnote_compose::style::smooth::SmoothOptions;
+use rnote_compose::style::stamp::{StampOptions, StampPreset};
 use rnote_compose::style::textured::TexturedOptions;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,9 @@ pub enum BrushStyle {
     Solid,
     #[serde(rename = "textured")]
     Textured,
+    /// A natural brush made of stamps: pencil, charcoal, airbrush.
+    #[serde(rename = "stamp")]
+    Stamp,
 }
 
 impl Default for BrushStyle {
@@ -116,6 +120,11 @@ pub struct BrushConfig {
     pub solid_options: SolidOptions,
     #[serde(rename = "textured_options")]
     pub textured_options: TexturedOptions,
+    /// The preset the stamp options were last set from.
+    #[serde(rename = "stamp_preset")]
+    pub stamp_preset: StampPreset,
+    #[serde(rename = "stamp_options")]
+    pub stamp_options: StampOptions,
 }
 
 impl Default for BrushConfig {
@@ -128,6 +137,8 @@ impl Default for BrushConfig {
             marker_options: MarkerOptions::default(),
             solid_options: SolidOptions::default(),
             textured_options: TexturedOptions::default(),
+            stamp_preset: StampPreset::default(),
+            stamp_options: StampOptions::default(),
         }
     }
 }
@@ -156,10 +167,18 @@ impl BrushConfig {
         self.smoothness
     }
 
+    /// Sets the stamp brush to a preset. The colour is kept.
+    pub fn apply_stamp_preset(&mut self, preset: StampPreset) {
+        self.stamp_preset = preset;
+        self.stamp_options.apply_preset(preset);
+    }
+
     pub(crate) fn layer_for_current_options(&self) -> StrokeLayer {
         match &self.style {
             BrushStyle::Marker => StrokeLayer::Highlighter,
-            BrushStyle::Solid | BrushStyle::Textured => StrokeLayer::UserLayer(0),
+            BrushStyle::Solid | BrushStyle::Textured | BrushStyle::Stamp => {
+                StrokeLayer::UserLayer(0)
+            }
         }
     }
 
@@ -167,6 +186,7 @@ impl BrushConfig {
     pub(crate) fn new_style_seeds(&mut self) {
         let seed = Some(rand_pcg::Pcg64::from_rng(&mut rand::rng()).random());
         self.textured_options.seed = seed;
+        self.stamp_options.seed = seed;
     }
 
     pub(crate) fn style_for_current_options(&self) -> Style {
@@ -186,6 +206,7 @@ impl BrushConfig {
 
                 Style::Textured(options)
             }
+            BrushStyle::Stamp => Style::Stamp(self.stamp_options.clone()),
         }
     }
 }

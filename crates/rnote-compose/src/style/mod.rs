@@ -7,12 +7,15 @@ pub mod indicators;
 pub mod rough;
 /// The smooth module for smooth styles
 pub mod smooth;
+/// The stamp module for the stamp style
+pub mod stamp;
 /// The textured module for textured styles
 pub mod textured;
 
 // Re-exports
 use self::rough::RoughOptions;
 use self::smooth::SmoothOptions;
+use self::stamp::StampOptions;
 use self::textured::TexturedOptions;
 
 // Imports
@@ -37,6 +40,9 @@ pub enum Style {
     /// A textured style
     #[serde(rename = "textured")]
     Textured(TexturedOptions),
+    /// A stamp style
+    #[serde(rename = "stamp")]
+    Stamp(StampOptions),
 }
 
 impl Default for Style {
@@ -52,6 +58,7 @@ impl Style {
             Style::Smooth(options) => options.stroke_width,
             Style::Rough(options) => options.stroke_width,
             Style::Textured(options) => options.stroke_width,
+            Style::Stamp(options) => options.stroke_width,
         }
     }
 
@@ -61,6 +68,7 @@ impl Style {
             Style::Smooth(options) => options.stroke_width = stroke_width,
             Style::Rough(options) => options.stroke_width = stroke_width,
             Style::Textured(options) => options.stroke_width = stroke_width,
+            Style::Stamp(options) => options.stroke_width = stroke_width,
         }
     }
 
@@ -70,6 +78,7 @@ impl Style {
             Style::Smooth(options) => options.stroke_width,
             Style::Rough(options) => options.stroke_width + RoughOptions::ROUGH_BOUNDS_MARGIN,
             Style::Textured(options) => options.stroke_width,
+            Style::Stamp(options) => options.stroke_width,
         }
     }
 
@@ -79,6 +88,7 @@ impl Style {
             Style::Smooth(_) => {}
             Style::Rough(options) => options.advance_seed(),
             Style::Textured(options) => options.advance_seed(),
+            Style::Stamp(options) => options.advance_seed(),
         }
     }
 
@@ -88,6 +98,7 @@ impl Style {
             Style::Smooth(options) => options.stroke_color,
             Style::Rough(options) => options.stroke_color,
             Style::Textured(options) => options.stroke_color,
+            Style::Stamp(options) => options.stroke_color,
         }
     }
 
@@ -97,6 +108,7 @@ impl Style {
             Style::Smooth(options) => options.fill_color,
             Style::Rough(options) => options.fill_color,
             Style::Textured(_) => None,
+            Style::Stamp(_) => None,
         }
     }
 
@@ -106,6 +118,7 @@ impl Style {
             Style::Smooth(options) => options.stroke_color = Some(color),
             Style::Rough(options) => options.stroke_color = Some(color),
             Style::Textured(options) => options.stroke_color = Some(color),
+            Style::Stamp(options) => options.stroke_color = Some(color),
         };
     }
 
@@ -115,6 +128,7 @@ impl Style {
             Style::Smooth(options) => options.fill_color = Some(color),
             Style::Rough(options) => options.fill_color = Some(color),
             Style::Textured(_) => {}
+            Style::Stamp(_) => {}
         };
     }
 }
@@ -125,6 +139,7 @@ impl Composer<Style> for Line {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(options) => self.composed_bounds(options),
+            Style::Stamp(options) => self.composed_bounds(options),
         }
     }
 
@@ -133,6 +148,7 @@ impl Composer<Style> for Line {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(options) => self.draw_composed(cx, options),
+            Style::Stamp(options) => self.draw_composed(cx, options),
         }
     }
 }
@@ -143,6 +159,7 @@ impl Composer<Style> for Arrow {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -151,6 +168,7 @@ impl Composer<Style> for Arrow {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -161,6 +179,7 @@ impl Composer<Style> for Rectangle {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -169,6 +188,7 @@ impl Composer<Style> for Rectangle {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -179,6 +199,7 @@ impl Composer<Style> for Ellipse {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -187,6 +208,7 @@ impl Composer<Style> for Ellipse {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -197,6 +219,7 @@ impl Composer<Style> for QuadraticBezier {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -205,6 +228,7 @@ impl Composer<Style> for QuadraticBezier {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -215,6 +239,7 @@ impl Composer<Style> for CubicBezier {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -223,6 +248,7 @@ impl Composer<Style> for CubicBezier {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -233,6 +259,7 @@ impl Composer<Style> for Polyline {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -241,6 +268,7 @@ impl Composer<Style> for Polyline {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -251,6 +279,7 @@ impl Composer<Style> for Polygon {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(options) => self.composed_bounds(options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 
@@ -259,6 +288,7 @@ impl Composer<Style> for Polygon {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(options) => self.draw_composed(cx, options),
             Style::Textured(_options) => unimplemented!(),
+            Style::Stamp(_options) => unimplemented!(),
         }
     }
 }
@@ -269,6 +299,7 @@ impl Composer<Style> for PenPath {
             Style::Smooth(options) => self.composed_bounds(options),
             Style::Rough(_) => unimplemented!(),
             Style::Textured(options) => self.composed_bounds(options),
+            Style::Stamp(options) => self.composed_bounds(options),
         }
     }
 
@@ -277,6 +308,7 @@ impl Composer<Style> for PenPath {
             Style::Smooth(options) => self.draw_composed(cx, options),
             Style::Rough(_) => unimplemented!(),
             Style::Textured(options) => self.draw_composed(cx, options),
+            Style::Stamp(options) => self.draw_composed(cx, options),
         }
     }
 }

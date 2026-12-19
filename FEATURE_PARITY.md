@@ -49,7 +49,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | REN-007 | Tile / multi-resolution caches, LOD | PARTIAL | background pattern LOD (hidden below 6 px on screen) and a single repeat node | stroke LOD, evaluate after benchmarks | P2 | 100k-stroke benchmark ≥ 60 FPS pan |
 | REN-008 | Blend modes (stroke/layer) | PARTIAL | highlighter pass uses a separate blend | general blend modes per layer | P2 | Multiply/screen/etc. per layer, exported correctly |
 | REN-009 | Non-destructive masks | NOT_STARTED | — | see MSK-* | P2 | |
-| REN-010 | Brush textures (stamp/grain shaders) | PARTIAL | `style/textured` dot texture | stamp-based brush renderer (reference: `StampStrokeRenderer`, `PencilStrokeRenderer`, grain shader configs) | P1 | Pencil/charcoal look generated from stroke data |
+| REN-010 | Brush textures (stamp/grain shaders) | PARTIAL | `style/textured` dot texture (upstream); **new**: stamp renderer with procedural grain and soft tips (BRU-004) | grain textures locked to the paper (reference `lockGrainPosition`, `GrainTexture`), GPU shaders | P1 | Pencil/charcoal look generated from stroke data |
 | REN-011 | Deterministic rendering | PARTIAL | textured style seeded (`seed`) | golden-image tests | P1 | Same input → identical pixels |
 | REN-012 | GPU device-loss recovery / software fallback | NOT_STARTED | GSK handles renderer choice (`env.rs` sets vulkan / dcomp) | document behaviour | P3 | |
 
@@ -91,8 +91,8 @@ The completion percentages at the end are counted from the rows of this table; t
 | BRU-001 | Pen (fixed/dynamic width) | IMPLEMENTED (upstream) | `BrushStyle::Solid` | — | P0 | |
 | BRU-002 | Marker / highlighter | IMPLEMENTED (upstream) | `BrushStyle::Marker` | — | P0 | |
 | BRU-003 | Textured (dots) | IMPLEMENTED (upstream) | `BrushStyle::Textured` | — | P1 | |
-| BRU-004 | Stamp-based natural brushes (pencil, charcoal, airbrush, watercolor…) | NOT_STARTED | — | stamp renderer + brush parameter model (size, flow, spacing, jitter, scatter, grain…) | P1 | Each brush deterministic from stroke data |
-| BRU-005 | Brush presets, categories, favourites, packs | NOT_STARTED | single config per style | preset model + serialization | P2 | |
+| BRU-004 | Stamp-based natural brushes (pencil, charcoal, airbrush, watercolor…) | PARTIAL | **new**: stamp style (`rnote-compose/src/style/stamp`, `Style::Stamp`, `BrushStyle::Stamp`): stamps at fixed steps along the path with spacing, scatter, flow, and size / opacity following pressure; grain tip (pencil, charcoal) and soft tip (airbrush). Vector, so strokes stay editable and sharp at any zoom; drawn in parts while drawing with the same result as whole. Parameter names follow the reference model (`minShapeSpacing`, `minShapeScatter`, `sizeVariancePressure`, `opacityVariancePressure`, `grainScale`); own code and procedural tips. 6 compose + 5 engine tests, sample picture checked by eye; not tried by hand in the app | watercolour; variance by speed and tilt; stamp rotation; image tips and grain textures; live preview of the unfinished end uses stamp positions of its own | P1 | Each brush deterministic from stroke data |
+| BRU-005 | Brush presets, categories, favourites, packs | PARTIAL | `StampPreset` (pencil, charcoal, airbrush) for the natural brush, chosen on the brush page; the choice and the adjusted values are saved with the settings | user-made presets, categories, favourites, packs | P2 | |
 | BRU-006 | Fill tool / filled freehand shape | PARTIAL | shapes support fill; brush fill no | filled brush stroke | P2 | |
 | BRU-007 | Dotted / dashed strokes | PARTIAL | `LineStyle::Dotted` | dashed | P3 | |
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 178 (44 compose, 134 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 189 (50 compose, 139 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -244,7 +244,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Rendering | 12 | 5 | 4 | 42 % |
 | Stroke model | 9 | 7 | 2 | 78 % |
 | Input | 12 | 7 | 4 | 58 % |
-| Brushes | 7 | 3 | 2 | 43 % |
+| Brushes | 7 | 3 | 4 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 4 | 0 | 80 % |
 | Transformations | 7 | 6 | 0 | 86 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **70** | **31** | **56 %** |
+| **All** | **124** | **70** | **33** | **56 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

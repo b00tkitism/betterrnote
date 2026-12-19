@@ -132,3 +132,21 @@ Source: `input-TouchSample.inl.h` (`sub_1807A8640`).
 - **Pressure response:** when pressure is enabled, `p' = (clamp(p³, −0.03, 0.9) + 0.03) / 0.93`, then clamped to a caller-supplied [min, max]. When pressure is disabled the value and its flag are cleared.
 - When tilt is disabled both tilt floats are set to `FLT_MAX`.
 - Here: `Element` keeps tilt as an optional pair and the time since stroke start. The cubic pressure response is not implemented; Rnote has its own `PressureCurve` options (STR-006).
+
+## Custom (stamp) brushes
+
+Found in the Core DLL (strings only; no function was analysed):
+
+- Renderers: `StampStrokeRenderer`, `CommonStampStrokeRenderer`, `CustomStampStrokeRenderer`, with shader configs
+  `CustomStampStrokeRegular`, `CustomStampStrokeGrain`, `CustomStampStrokeReveal*`; watercolour has its own
+  (`WatercolorStrokeStamp`, `WatercolorStrokeBlend`).
+- Stroke metrics classes: `CustomStampStrokeMetrics_NoPressure`, `_Pressure`, `_PressureAndTilt`.
+- Brush parameters (serialized names): `brushType`, `shapeTextures`, `grainTexture`, `textureHash`,
+  `lockGrainPosition`, `grainScale`, `grainRotation`, `sizeVarianceSpeed`, `sizeVariancePressure`,
+  `spacingVarianceSpeed`, `spacingVariancePressure`, `spacingVarianceTilt`, `opacityVarianceSpeed`,
+  `opacityVariancePressure`, `opacityVarianceTilt`, `minShapeSpacing`, `maxShapeSpacing`, `minShapeScatter`,
+  `maxShapeScatter`, `minRotation`, `maxRotation`.
+
+What we took from it: the model (stamps along the path with spacing, scatter, and size / opacity that follow the
+pressure, plus a grain). What we did not take: any code, texture or shader. Our tips are procedural, our stamps
+are vector shapes, and the spacing is constant, so that a path has the same stamps however it is drawn.

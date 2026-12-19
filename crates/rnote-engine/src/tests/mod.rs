@@ -14,4 +14,5 @@ mod shape_recognition;
 mod slice;
 mod smoothing;
 mod snapping;
+mod stamp_brush;
 mod z_order;

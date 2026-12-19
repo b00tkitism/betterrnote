@@ -50,6 +50,16 @@
                 </style>
               </object>
             </child>
+            <child>
+              <object class="GtkToggleButton" id="brushstyle_stamp_toggle">
+                <property name="group">brushstyle_solid_toggle</property>
+                <property name="tooltip_text" translatable="yes">Natural (Pencil, Charcoal, Airbrush)</property>
+                <property name="icon-name">pen-brush-style-stamp-symbolic</property>
+                <style>
+                  <class name="sidebar_action_button" />
+                </style>
+              </object>
+            </child>
           </object>
         </child>
         <child>
@@ -274,6 +284,75 @@ High values straighten strokes.</property>
                         <item translatable="yes" context="A variant of the textured pen texture distribution">Exponential</item>
                         <item translatable="yes" context="A variant of the textured pen texture distribution">Reverse Exponential</item>
                       </items>
+                    </object>
+                  </property>
+                </object>
+              </child>
+            </object>
+          </child>
+          <child>
+            <!-- Stamp options -->
+            <object class="AdwPreferencesGroup">
+              <property name="title" translatable="yes">Natural Style</property>
+              <child>
+                <object class="AdwComboRow" id="stampstyle_preset_row">
+                  <property name="title" translatable="yes">Preset</property>
+                  <property name="subtitle" translatable="yes">Sets the width and the values below</property>
+                  <property name="model">
+                    <object class="GtkStringList">
+                      <items>
+                        <item translatable="yes">Pencil</item>
+                        <item translatable="yes">Charcoal</item>
+                        <item translatable="yes">Airbrush</item>
+                      </items>
+                    </object>
+                  </property>
+                </object>
+              </child>
+              <child>
+                <object class="AdwSpinRow" id="stampstyle_flow_row">
+                  <property name="title" translatable="yes">Flow</property>
+                  <property name="subtitle" translatable="yes">Opacity of a single stamp, in percent</property>
+                  <property name="numeric">true</property>
+                  <property name="digits">0</property>
+                  <property name="adjustment">
+                    <object class="GtkAdjustment">
+                      <property name="lower">1</property>
+                      <property name="upper">100</property>
+                      <property name="step-increment">1</property>
+                      <property name="page-increment">10</property>
+                    </object>
+                  </property>
+                </object>
+              </child>
+              <child>
+                <object class="AdwSpinRow" id="stampstyle_spacing_row">
+                  <property name="title" translatable="yes">Spacing</property>
+                  <property name="subtitle" translatable="yes">Distance between stamps, in percent of the width</property>
+                  <property name="numeric">true</property>
+                  <property name="digits">0</property>
+                  <property name="adjustment">
+                    <object class="GtkAdjustment">
+                      <property name="lower">2</property>
+                      <property name="upper">200</property>
+                      <property name="step-increment">1</property>
+                      <property name="page-increment">10</property>
+                    </object>
+                  </property>
+                </object>
+              </child>
+              <child>
+                <object class="AdwSpinRow" id="stampstyle_scatter_row">
+                  <property name="title" translatable="yes">Scatter</property>
+                  <property name="subtitle" translatable="yes">How far stamps stray from the line, in percent of the width</property>
+                  <property name="numeric">true</property>
+                  <property name="digits">0</property>
+                  <property name="adjustment">
+                    <object class="GtkAdjustment">
+                      <property name="lower">0</property>
+                      <property name="upper">200</property>
+                      <property name="step-increment">5</property>
+                      <property name="page-increment">10</property>
                     </object>
                   </property>
                 </object>

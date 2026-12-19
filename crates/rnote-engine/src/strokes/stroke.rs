@@ -470,6 +470,10 @@ impl Stroke {
                         options.stroke_width,
                         crate::utils::xoppcolor_from_color(options.stroke_color?),
                     ),
+                    Style::Stamp(options) => (
+                        options.stroke_width,
+                        crate::utils::xoppcolor_from_color(options.stroke_color?),
+                    ),
                 };
 
                 let tool = xoppformat::XoppTool::Pen;
@@ -486,7 +490,9 @@ impl Stroke {
                     .iter()
                     .map(|element| match &stroke_style {
                         Style::Smooth(options) => options.width_for_pressure(element.pressure),
-                        Style::Rough(_) | Style::Textured(_) => stroke_width * element.pressure,
+                        Style::Rough(_) | Style::Textured(_) | Style::Stamp(_) => {
+                            stroke_width * element.pressure
+                        }
                     })
                     .collect();
                 width_vec.append(&mut pressures);
