@@ -20,12 +20,12 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Raw input on brush strokes | `rnote-engine/src/strokes/brushstroke.rs` | 8 | raw input set/validated, transformed with the stroke, re-smoothing, sub-stroke slicing |
 | Brush config | `rnote-engine/src/pens/pensconfig/brushconfig.rs` | 1 | smoothness step, clamping, builder switch only on increase |
 | Engine: smoothing | `rnote-engine/src/tests/smoothing.rs` | 5 | raw input kept by Smoothed only; selection re-smoothing is undoable; raw input survives an `.rnote` round trip; eraser split keeps raw slices |
+| Engine: history and files | `rnote-engine/src/tests/history_and_files.rs` | 6 | undo/redo restores every step; a new action discards redo; trashing a selection is undoable; `.rnote` round trip; empty, garbage, truncated and bit-flipped files are rejected or loaded without a panic; the six upstream sample files (v0.5.5 to v0.15.0) load, re-save within 0.2 units and are stable on a second save |
+| Engine: benchmarks | `rnote-engine/src/tests/bench.rs` | 4 (ignored) | see PERFORMANCE.md |
 | Engine: camera rotation | `rnote-engine/src/tests/camera_rotation.rs` | 3 | rotation about a pivot keeps it fixed; snapping; rotation survives an `.rnote` round trip |
 
 ## Planned categories (from the specification)
 
-- File-format round trips and migrations (each `maj0min*` upgrade path); corrupt and truncated files.
-- Undo/redo: record → undo → redo restores identical stores.
 - Golden images for brush determinism (render to PNG, compare against a tolerance).
 - Property-based tests (`proptest`) for smoothing and geometry, if the dependency is approved.
 - Fuzzing the `.rnote` and `.xopp` parsers.
@@ -36,3 +36,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 - Drawing with the Smoothed builder has not yet been checked by hand on a device. **Not verified.**
 - Two-finger rotation has not been tried on a touchscreen (none available). **Not verified.**
 - Windows 10 19045, after the repeat-node background change: a screenshot of a new document shows the dot pattern rendered and aligned. Extreme zoom levels (2 %, 6400 %) have not been looked at. **Not verified.**
+
+## Findings from tests
+
+- The `.rnote` format rounds numbers to three decimals on save (upstream behaviour). A document loaded from an older, full-precision file therefore shifts slightly on its first save: up to 0.0005 units for coordinates, and up to about 0.1 units for images, because their scale factor is rounded too. A second save changes nothing. The same rounding applies to the new fields (raw input, view rotation: 0.001 rad ≈ 0.06°).

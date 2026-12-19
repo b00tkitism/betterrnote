@@ -2,4 +2,5 @@
 
 mod bench;
 mod camera_rotation;
+mod history_and_files;
 mod smoothing;
