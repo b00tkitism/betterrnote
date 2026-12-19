@@ -151,7 +151,13 @@ impl RnAppWindow {
         {
             use rnote_engine::engine::Alignment;
             type SelectionOp = fn(&mut rnote_engine::Engine) -> rnote_engine::WidgetFlags;
-            let ops: [(&str, SelectionOp); 11] = [
+            let ops: [(&str, SelectionOp); 13] = [
+                ("selection-similar-color", |e| {
+                    e.select_similar(rnote_engine::engine::SimilarBy::Color)
+                }),
+                ("selection-similar-kind", |e| {
+                    e.select_similar(rnote_engine::engine::SimilarBy::Kind)
+                }),
                 ("selection-group", |e| e.group_selection()),
                 ("selection-ungroup", |e| e.ungroup_selection()),
                 ("selection-invert", |e| e.invert_selection()),

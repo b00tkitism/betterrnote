@@ -224,6 +224,24 @@
           </object>
         </child>
         <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Select Same Color</property>
+            <property name="action-name">win.selection-similar-color</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Select Same Kind</property>
+            <property name="action-name">win.selection-similar-kind</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
           <object class="GtkSeparator" />
         </child>
         <child>

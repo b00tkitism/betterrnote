@@ -192,6 +192,15 @@ pub struct Measurements {
     pub area: Option<f64>,
 }
 
+/// What strokes have in common with the selection, for selecting more of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SimilarBy {
+    /// The same stroke colour.
+    Color,
+    /// The same kind: brush strokes, shapes, text, or images.
+    Kind,
+}
+
 /// What selected strokes are aligned with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Alignment {
@@ -1169,6 +1178,52 @@ impl Engine {
         self.store.set_selected_keys(&others, true);
         widget_flags
             | self.current_pen_update_state()
+            | self.doc_resize_autoexpand()
+            | self.record(Instant::now())
+            | self.update_rendering_current_viewport()
+    }
+
+    /// Adds every stroke to the selection that has the same colour, or is of the same kind, as one that is selected.
+    pub fn select_similar(&mut self, by: SimilarBy) -> WidgetFlags {
+        use crate::strokes::Stroke;
+
+        // The colour as RGBA8, so that colours that only differ by rounding are the same.
+        let color_of = |stroke: &Stroke| -> Option<u32> {
+            match stroke {
+                Stroke::BrushStroke(brushstroke) => brushstroke.style.stroke_color(),
+                Stroke::ShapeStroke(shapestroke) => shapestroke.style.stroke_color(),
+                Stroke::TextStroke(textstroke) => Some(textstroke.text_style.color),
+                _ => None,
+            }
+            .map(u32::from)
+        };
+        let matches = |a: &Stroke, b: &Stroke| match by {
+            SimilarBy::Color => color_of(a).is_some() && color_of(a) == color_of(b),
+            SimilarBy::Kind => std::mem::discriminant(a) == std::mem::discriminant(b),
+        };
+
+        let selected = self.store.selection_keys_as_rendered();
+        let similar: Vec<StrokeKey> = self
+            .store
+            .stroke_keys_as_rendered()
+            .into_iter()
+            .filter(|key| !selected.contains(key))
+            .filter(|&key| {
+                let Some(stroke) = self.store.get_stroke_ref(key) else {
+                    return false;
+                };
+                selected.iter().any(|&other| {
+                    self.store
+                        .get_stroke_ref(other)
+                        .is_some_and(|other| matches(stroke, other))
+                })
+            })
+            .collect();
+        if similar.is_empty() {
+            return WidgetFlags::default();
+        }
+        self.store.set_selected_keys(&similar, true);
+        self.current_pen_update_state()
             | self.doc_resize_autoexpand()
             | self.record(Instant::now())
             | self.update_rendering_current_viewport()

@@ -114,7 +114,7 @@ The completion percentages at the end are counted from the rows of this table; t
 |---|---|---|---|---|---|---|
 | SEL-001 | Lasso / rectangle / single / intersecting-path | IMPLEMENTED (upstream) | `pens/selector/`, `SelectorStyle` | — | P0 | |
 | SEL-002 | Select all / deselect | IMPLEMENTED (upstream) | engine actions | — | P0 | |
-| SEL-003 | Invert selection, select by layer/brush/colour/type | PARTIAL | invert selection (`Engine::invert_selection`), select layer contents (LAY-001). 1 test | select by brush / colour / type | P2 | |
+| SEL-003 | Invert selection, select by layer/brush/colour/type | TESTED | invert selection, select layer contents (LAY-001), and `Engine::select_similar`: add all strokes of the same colour or the same kind (brush stroke, shape, text, image) to the selection; buttons in the selector arrange popover. 2 tests; buttons not tried by hand | select by brush style | P2 | |
 | SEL-004 | Additive/subtractive selection | TESTED | Shift-click adds a stroke to the selection (upstream) and now also takes a selected one out, groups stay together. 1 test | — | P2 | |
 | SEL-005 | Selection inspector / mixed properties | NOT_STARTED | — | UI panel | P2 | |
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 177 (44 compose, 133 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 178 (44 compose, 134 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -246,7 +246,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Input | 12 | 7 | 4 | 58 % |
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
-| Selection | 5 | 3 | 1 | 60 % |
+| Selection | 5 | 4 | 0 | 80 % |
 | Transformations | 7 | 6 | 0 | 86 % |
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **69** | **32** | **56 %** |
+| **All** | **124** | **70** | **31** | **56 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

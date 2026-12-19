@@ -293,3 +293,33 @@ fn shift_click_adds_to_and_removes_from_the_selection() {
     click(&mut engine, Vector2::new(715.0, 200.0));
     assert_eq!(selected(&engine), HashSet::from([c]));
 }
+
+#[test]
+fn selecting_strokes_of_the_same_colour_or_kind() {
+    use crate::engine::SimilarBy;
+    use rnote_compose::Color;
+
+    let mut engine = Engine::default();
+    let [a, b, c] = three_lines(&mut engine);
+    // b gets another colour.
+    select(&mut engine, &[b]);
+    let _ = engine.change_selection_stroke_colors(Color::new(0.9, 0.1, 0.1, 1.0));
+
+    select(&mut engine, &[a]);
+    let flags = engine.select_similar(SimilarBy::Color);
+    assert!(flags.redraw || flags.store_modified || flags.refresh_ui);
+    assert_eq!(selected(&engine), HashSet::from([a, c]));
+    // Nothing more to add: no change.
+    let _ = engine.select_similar(SimilarBy::Color);
+    assert_eq!(selected(&engine), HashSet::from([a, c]));
+
+    // All three are brush strokes.
+    select(&mut engine, &[b]);
+    let _ = engine.select_similar(SimilarBy::Kind);
+    assert_eq!(selected(&engine), HashSet::from([a, b, c]));
+
+    // Nothing selected: nothing to compare with.
+    select(&mut engine, &[]);
+    let _ = engine.select_similar(SimilarBy::Kind);
+    assert!(selected(&engine).is_empty());
+}
