@@ -1467,6 +1467,87 @@ impl Engine {
         }
     }
 
+    /// The artboard, if the drawing has one.
+    pub fn artboard(&self) -> Option<crate::document::artboard::Artboard> {
+        self.document.artboard
+    }
+
+    fn set_artboard(
+        &mut self,
+        artboard: Option<crate::document::artboard::Artboard>,
+    ) -> WidgetFlags {
+        let mut widget_flags = WidgetFlags::default();
+        if self.document.artboard == artboard {
+            return widget_flags;
+        }
+        self.document.artboard = artboard;
+        widget_flags.redraw = true;
+        widget_flags.refresh_ui = true;
+        widget_flags.store_modified = true;
+        widget_flags
+    }
+
+    /// Sets the size of the artboard, around its centre. A new artboard is put in the middle of the view.
+    pub fn set_artboard_size(&mut self, width: f64, height: f64) -> WidgetFlags {
+        use crate::document::artboard::Artboard;
+        let artboard = match self.document.artboard {
+            Some(artboard) => artboard.resized(width, height),
+            None => Artboard::centered(self.camera.viewport().center(), width, height),
+        };
+        self.set_artboard(Some(artboard))
+    }
+
+    /// Sets the artboard to a preset of [`ARTBOARD_PRESETS`](crate::document::artboard::ARTBOARD_PRESETS).
+    ///
+    /// An artboard that is there already keeps its orientation.
+    pub fn set_artboard_to_preset(&mut self, index: usize) -> WidgetFlags {
+        use crate::document::artboard::ARTBOARD_PRESETS;
+        let Some(preset) = ARTBOARD_PRESETS.get(index) else {
+            return WidgetFlags::default();
+        };
+        let (mut width, mut height) = (preset.width, preset.height);
+        if let Some(artboard) = self.document.artboard
+            && artboard.width != artboard.height
+            && artboard.is_landscape() != (width > height)
+        {
+            std::mem::swap(&mut width, &mut height);
+        }
+        self.set_artboard_size(width, height)
+    }
+
+    /// Sets the artboard to what is in view.
+    pub fn set_artboard_to_screen(&mut self) -> WidgetFlags {
+        use crate::document::artboard::Artboard;
+        let viewport = self.camera.viewport();
+        let extents = viewport.extents();
+        self.set_artboard(Some(Artboard::centered(
+            viewport.center(),
+            extents[0],
+            extents[1],
+        )))
+    }
+
+    /// Turns the artboard from portrait to landscape or back.
+    pub fn flip_artboard(&mut self) -> WidgetFlags {
+        let flipped = self.document.artboard.map(|artboard| artboard.flipped());
+        self.set_artboard(flipped)
+    }
+
+    /// Moves the artboard so that its centre is at the position.
+    pub fn move_artboard_to(&mut self, center: Vector2) -> WidgetFlags {
+        use crate::document::artboard::Artboard;
+        let moved = self
+            .document
+            .artboard
+            .map(|artboard| Artboard::centered(center, artboard.width, artboard.height));
+        self.set_artboard(moved)
+    }
+
+    /// Removes the artboard: the canvas is infinite again.
+    pub fn remove_artboard(&mut self) -> WidgetFlags {
+        self.set_artboard(None)
+    }
+
     /// Saves the current view (position, zoom and rotation) with the document. Returns its index.
     ///
     /// Without a name it is called "View" with the next free number.

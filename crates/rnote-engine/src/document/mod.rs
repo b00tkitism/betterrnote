@@ -1,4 +1,5 @@
 // Modules
+pub mod artboard;
 pub mod background;
 pub mod config;
 pub mod format;
@@ -40,6 +41,9 @@ pub struct Document {
     /// Views of the canvas that were saved to come back to.
     #[serde(rename = "viewports", skip_serializing_if = "Vec::is_empty")]
     pub viewports: Vec<SavedViewport>,
+    /// The frame the drawing is made for and exported in. `None` is the infinite canvas.
+    #[serde(rename = "artboard", skip_serializing_if = "Option::is_none")]
+    pub artboard: Option<artboard::Artboard>,
 }
 
 /// A view of the canvas that is saved with the document.
@@ -81,6 +85,7 @@ impl Default for Document {
             height: Format::default().height(),
             guide: None,
             viewports: Vec::new(),
+            artboard: None,
         }
     }
 }

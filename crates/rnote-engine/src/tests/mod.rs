@@ -1,5 +1,6 @@
 //! Engine level integration tests, with access to crate internals.
 
+mod artboard;
 mod bench;
 mod camera_rotation;
 mod dxf_export;

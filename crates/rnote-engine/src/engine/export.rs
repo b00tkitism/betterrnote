@@ -350,7 +350,23 @@ impl Engine {
             .with_background(self.document.config.background)
     }
 
+    /// The content inside the artboard, if there is one.
+    fn extract_artboard_content(&self) -> Option<StrokeContent> {
+        let bounds = self.document.artboard?.bounds();
+        let keys = self
+            .store
+            .stroke_keys_as_rendered_intersecting_bounds(bounds);
+        Some(
+            self.stroke_content_from_sorted_keys(keys)
+                .with_bounds(bounds),
+        )
+    }
+
+    /// The content of the document: inside the artboard when there is one, else all of it.
     pub fn extract_document_content(&self) -> StrokeContent {
+        if let Some(content) = self.extract_artboard_content() {
+            return content;
+        }
         self.stroke_content_from_sorted_keys(self.store.stroke_keys_as_rendered())
             .with_bounds(
                 self.bounds_w_content_extended()
@@ -358,7 +374,11 @@ impl Engine {
             )
     }
 
+    /// The pages of the document: the artboard as the one page when there is one, else the pages of the format.
     pub fn extract_pages_content(&self, page_order: SplitOrder) -> Vec<StrokeContent> {
+        if let Some(content) = self.extract_artboard_content() {
+            return vec![content];
+        }
         self.pages_bounds_w_content(page_order)
             .into_iter()
             .map(|bounds| {
@@ -556,6 +576,14 @@ impl Engine {
                         let Some(page_bounds) = page_content.bounds() else {
                             continue;
                         };
+                        // Each page has its own size: an artboard is no page of the format.
+                        let page_size = page_bounds.extents();
+                        target_surface
+                            .set_size(
+                                page_size[0] * (PT_IN_INCH / format_dpi),
+                                page_size[1] * (PT_IN_INCH / format_dpi),
+                            )
+                            .context("Setting the size of a pdf page failed.")?;
                         cairo_cx.save()?;
                         cairo_cx.translate(-page_bounds.mins[0], -page_bounds.mins[1]);
                         page_content.draw_to_cairo(

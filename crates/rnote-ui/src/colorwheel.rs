@@ -1,57 +1,47 @@
-//! A colour wheel: a hue ring around a square of saturation and lightness, sliders for red, green and blue, the
-//! opacity and the colour as hex.
+//! The colour panel of the tool wheel.
+//!
+//! Made to be used with a stylus as well as a mouse: a large field of saturation and brightness, a tall hue bar, an
+//! opacity bar, swatches that set a colour with one tap (a fixed palette and the colours used last) and the colour
+//! as hex. Every control can be dragged, and the colour changes while dragging.
 
 // Imports
 use gettextrs::gettext;
 use gtk4::{
-    Align, Box as GtkBox, DrawingArea, Entry, GestureDrag, Label, Orientation, Scale, Stack,
-    StackSwitcher, cairo, gdk, glib::clone, prelude::*,
+    Align, Box as GtkBox, DrawingArea, Entry, GestureDrag, Label, Orientation, cairo, gdk,
+    glib::clone, prelude::*,
 };
 use std::cell::{Cell, RefCell};
-use std::f64::consts::TAU;
 use std::rc::Rc;
 
-/// A colour as hue (0..1), saturation, lightness and alpha.
+/// A colour as hue (0..1), saturation, value (brightness) and alpha.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Hsla {
+pub(crate) struct Hsva {
     pub(crate) h: f64,
     pub(crate) s: f64,
-    pub(crate) l: f64,
+    pub(crate) v: f64,
     pub(crate) a: f64,
 }
 
-impl Hsla {
+impl Hsva {
     pub(crate) fn from_rgba(r: f64, g: f64, b: f64, a: f64) -> Self {
         let max = r.max(g).max(b);
         let min = r.min(g).min(b);
-        let l = (max + min) * 0.5;
         let d = max - min;
-        if d <= f64::EPSILON {
-            return Self {
-                h: 0.0,
-                s: 0.0,
-                l,
-                a,
-            };
-        }
-        let s = d / (1.0 - (2.0 * l - 1.0).abs());
-        let h = if max == r {
-            ((g - b) / d).rem_euclid(6.0)
+        let h = if d <= f64::EPSILON {
+            0.0
+        } else if max == r {
+            ((g - b) / d).rem_euclid(6.0) / 6.0
         } else if max == g {
-            (b - r) / d + 2.0
+            ((b - r) / d + 2.0) / 6.0
         } else {
-            (r - g) / d + 4.0
-        } / 6.0;
-        Self {
-            h,
-            s: s.clamp(0.0, 1.0),
-            l,
-            a,
-        }
+            ((r - g) / d + 4.0) / 6.0
+        };
+        let s = if max <= f64::EPSILON { 0.0 } else { d / max };
+        Self { h, s, v: max, a }
     }
 
     pub(crate) fn to_rgb(self) -> (f64, f64, f64) {
-        let c = (1.0 - (2.0 * self.l - 1.0).abs()) * self.s;
+        let c = self.v * self.s;
         let hp = self.h.rem_euclid(1.0) * 6.0;
         let x = c * (1.0 - (hp.rem_euclid(2.0) - 1.0).abs());
         let (r, g, b) = match hp as u32 {
@@ -62,7 +52,7 @@ impl Hsla {
             4 => (x, 0.0, c),
             _ => (c, 0.0, x),
         };
-        let m = self.l - c * 0.5;
+        let m = self.v - c;
         (r + m, g + m, b + m)
     }
 
@@ -109,7 +99,7 @@ pub(crate) fn parse_hex(text: &str) -> Option<gdk::RGBA> {
             .map(|p| f32::from(p[0] * 16 + p[1]) / 255.0)
             .collect()
     };
-    let v = match digits.len() {
+    let v: Vec<f32> = match digits.len() {
         3 => digits
             .iter()
             .map(|d| f32::from(d * 17) / 255.0)
@@ -122,25 +112,30 @@ pub(crate) fn parse_hex(text: &str) -> Option<gdk::RGBA> {
     Some(gdk::RGBA::new(v[0], v[1], v[2], v[3]))
 }
 
-type Listeners = Rc<RefCell<Vec<Box<dyn Fn(gdk::RGBA)>>>>;
+/// The fixed palette: neutrals, then the hues around the circle, then some earthy and dark tones.
+const PALETTE: [u32; 24] = [
+    0x000000, 0x3d3d3d, 0x7a7a7a, 0xb8b8b8, 0xe6e6e6, 0xffffff, //
+    0xe01b24, 0xff7800, 0xf6d32d, 0x8ff0a4, 0x33d17a, 0x26a269, //
+    0x2ec27e, 0x00a5b8, 0x62a0ea, 0x1c71d8, 0x5e3ce0, 0x9141ac, //
+    0xc061cb, 0xf66151, 0x986a44, 0xcdab8f, 0x1a5fb4, 0x63452c,
+];
 
-/// What a drag on the wheel changes.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum DragTarget {
-    Hue,
-    SaturationLightness,
-}
+/// How many recent colours are kept.
+const RECENT_MAX: usize = 8;
+
+type Listeners = Rc<RefCell<Vec<Box<dyn Fn(gdk::RGBA)>>>>;
 
 #[derive(Clone)]
 pub(crate) struct ColorWheel {
     root: GtkBox,
-    area: DrawingArea,
-    rgb_scales: [Scale; 3],
-    opacity_scale: Scale,
+    field: DrawingArea,
+    hue_bar: DrawingArea,
+    alpha_bar: DrawingArea,
+    preview: DrawingArea,
+    recent_box: GtkBox,
     hex_entry: Entry,
-    color: Rc<Cell<Hsla>>,
-    /// Set while the controls are changed to show the colour, so that this is not taken for a change.
-    updating: Rc<Cell<bool>>,
+    color: Rc<Cell<Hsva>>,
+    recent: Rc<RefCell<Vec<gdk::RGBA>>>,
     listeners: Listeners,
 }
 
@@ -152,83 +147,106 @@ impl std::fmt::Debug for ColorWheel {
     }
 }
 
-impl ColorWheel {
-    const SIZE: i32 = 232;
-    const RING_OUTER: f64 = 114.0;
-    const RING_INNER: f64 = 92.0;
-    /// Half the side of the square.
-    const SQUARE: f64 = 60.0;
+/// Sizes, generous for a stylus tip.
+const FIELD_W: i32 = 232;
+const FIELD_H: i32 = 170;
+const BAR: i32 = 28;
+const SWATCH: i32 = 30;
 
+impl ColorWheel {
     pub(crate) fn new() -> Self {
         let root = GtkBox::builder()
             .orientation(Orientation::Vertical)
-            .spacing(8)
-            .margin_top(6)
-            .margin_bottom(6)
-            .margin_start(6)
-            .margin_end(6)
+            .spacing(10)
+            .margin_top(8)
+            .margin_bottom(8)
+            .margin_start(8)
+            .margin_end(8)
             .build();
-        let area = DrawingArea::builder()
-            .content_width(Self::SIZE)
-            .content_height(Self::SIZE)
+
+        let field = DrawingArea::builder()
+            .content_width(FIELD_W)
+            .content_height(FIELD_H)
+            .tooltip_text(gettext("Saturation and brightness"))
+            .build();
+        let hue_bar = DrawingArea::builder()
+            .content_width(BAR)
+            .content_height(FIELD_H)
+            .tooltip_text(gettext("Hue"))
+            .build();
+        let top = GtkBox::new(Orientation::Horizontal, 10);
+        top.append(&field);
+        top.append(&hue_bar);
+        root.append(&top);
+
+        let alpha_bar = DrawingArea::builder()
+            .content_width(FIELD_W + 10 + BAR)
+            .content_height(BAR - 6)
+            .tooltip_text(gettext("Opacity"))
+            .build();
+        root.append(&alpha_bar);
+
+        let swatches = gtk4::Grid::builder()
+            .row_spacing(4)
+            .column_spacing(4)
             .halign(Align::Center)
             .build();
+        root.append(&swatches);
 
-        let stack = Stack::new();
-        stack.add_titled(&area, Some("wheel"), &gettext("HSL"));
-        let sliders = GtkBox::new(Orientation::Vertical, 4);
-        let rgb_scales = ["R", "G", "B"].map(|name| {
-            let row = GtkBox::new(Orientation::Horizontal, 6);
-            row.append(&Label::builder().label(name).width_chars(2).build());
-            let scale = Scale::with_range(Orientation::Horizontal, 0.0, 255.0, 1.0);
-            scale.set_hexpand(true);
-            scale.set_draw_value(true);
-            scale.set_digits(0);
-            row.append(&scale);
-            sliders.append(&row);
-            scale
-        });
-        sliders.set_valign(Align::Center);
-        stack.add_titled(&sliders, Some("rgb"), &gettext("RGB"));
-        let switcher = StackSwitcher::builder()
-            .stack(&stack)
-            .halign(Align::Center)
+        root.append(
+            &Label::builder()
+                .label(gettext("Recent"))
+                .xalign(0.0)
+                .css_classes(["dim-label", "caption"])
+                .build(),
+        );
+        let recent_box = GtkBox::builder()
+            .orientation(Orientation::Horizontal)
+            .spacing(4)
+            .height_request(SWATCH)
             .build();
-        root.append(&switcher);
-        root.append(&stack);
+        root.append(&recent_box);
 
-        let opacity_row = GtkBox::new(Orientation::Horizontal, 6);
-        opacity_row.append(&Label::new(Some(&gettext("Opacity"))));
-        let opacity_scale = Scale::with_range(Orientation::Horizontal, 1.0, 100.0, 1.0);
-        opacity_scale.set_hexpand(true);
-        opacity_scale.set_digits(0);
-        opacity_scale.set_draw_value(true);
-        opacity_row.append(&opacity_scale);
-        root.append(&opacity_row);
-
+        let bottom = GtkBox::new(Orientation::Horizontal, 8);
+        let preview = DrawingArea::builder()
+            .content_width(48)
+            .content_height(SWATCH)
+            .build();
+        bottom.append(&preview);
         let hex_entry = Entry::builder()
-            .max_width_chars(10)
+            .hexpand(true)
             .width_chars(10)
-            .halign(Align::Center)
             .tooltip_text(gettext("The colour as hex, #rrggbb or #rrggbbaa"))
             .build();
-        root.append(&hex_entry);
+        bottom.append(&hex_entry);
+        root.append(&bottom);
 
         let wheel = Self {
             root,
-            area,
-            rgb_scales,
-            opacity_scale,
+            field,
+            hue_bar,
+            alpha_bar,
+            preview,
+            recent_box,
             hex_entry,
-            color: Rc::new(Cell::new(Hsla {
+            color: Rc::new(Cell::new(Hsva {
                 h: 0.0,
                 s: 0.0,
-                l: 0.0,
+                v: 0.0,
                 a: 1.0,
             })),
-            updating: Rc::new(Cell::new(false)),
+            recent: Rc::new(RefCell::new(Vec::new())),
             listeners: Rc::new(RefCell::new(Vec::new())),
         };
+        for (i, rgb) in PALETTE.iter().enumerate() {
+            let color = gdk::RGBA::new(
+                ((rgb >> 16) & 0xff) as f32 / 255.0,
+                ((rgb >> 8) & 0xff) as f32 / 255.0,
+                (rgb & 0xff) as f32 / 255.0,
+                1.0,
+            );
+            swatches.attach(&wheel.swatch(color), (i % 8) as i32, (i / 8) as i32, 1, 1);
+        }
         wheel.setup();
         wheel
     }
@@ -244,153 +262,211 @@ impl ColorWheel {
 
     /// Shows a colour, without calling the listeners.
     pub(crate) fn set_color(&self, color: &gdk::RGBA) {
-        let mut hsla = Hsla::from_gdk(color);
-        // Grey has no hue of its own: keep the one there was, so that the ring does not jump.
-        if hsla.s <= f64::EPSILON {
-            hsla.h = self.color.get().h;
+        let mut hsva = Hsva::from_gdk(color);
+        // Grey has no hue of its own: keep the one there was, so that the hue bar does not jump.
+        if hsva.s <= f64::EPSILON {
+            hsva.h = self.color.get().h;
         }
-        self.color.set(hsla);
+        self.color.set(hsva);
         self.show_color();
+    }
+
+    /// Remembers the colour as used, at the front of the recent ones.
+    pub(crate) fn remember_color(&self) {
+        let color = self.color.get().to_gdk();
+        {
+            let mut recent = self.recent.borrow_mut();
+            recent.retain(|c| to_hex(c) != to_hex(&color));
+            recent.insert(0, color);
+            recent.truncate(RECENT_MAX);
+        }
+        self.refresh_recent();
+    }
+
+    fn refresh_recent(&self) {
+        while let Some(child) = self.recent_box.first_child() {
+            self.recent_box.remove(&child);
+        }
+        for color in self.recent.borrow().iter() {
+            self.recent_box.append(&self.swatch(*color));
+        }
     }
 
     fn show_color(&self) {
         let color = self.color.get().to_gdk();
-        self.updating.set(true);
-        for (scale, v) in self
-            .rgb_scales
-            .iter()
-            .zip([color.red(), color.green(), color.blue()])
-        {
-            scale.set_value((f64::from(v) * 255.0).round());
-        }
-        self.opacity_scale
-            .set_value((f64::from(color.alpha()) * 100.0).round());
         if !self.hex_entry.has_focus() {
             self.hex_entry.set_text(&to_hex(&color));
         }
-        self.updating.set(false);
-        self.area.queue_draw();
+        self.hex_entry.remove_css_class("error");
+        self.field.queue_draw();
+        self.hue_bar.queue_draw();
+        self.alpha_bar.queue_draw();
+        self.preview.queue_draw();
     }
 
     /// The user changed the colour.
-    fn changed(&self, hsla: Hsla) {
-        self.color.set(hsla);
+    fn changed(&self, hsva: Hsva) {
+        if hsva == self.color.get() {
+            return;
+        }
+        self.color.set(hsva);
         self.show_color();
-        let color = hsla.to_gdk();
+        let color = hsva.to_gdk();
         for listener in self.listeners.borrow().iter() {
             listener(color);
         }
     }
 
-    fn setup(&self) {
-        let color = self.color.clone();
-        self.area.set_draw_func(move |_, cx, width, height| {
-            draw_wheel(cx, width, height, color.get());
+    /// A round button that sets a colour with one tap.
+    fn swatch(&self, color: gdk::RGBA) -> gtk4::Button {
+        let area = DrawingArea::builder()
+            .content_width(SWATCH - 6)
+            .content_height(SWATCH - 6)
+            .can_target(false)
+            .build();
+        area.set_draw_func(move |_, cx, w, h| {
+            let r = f64::from(w.min(h)) * 0.5;
+            cx.arc(r, r, r - 1.0, 0.0, std::f64::consts::TAU);
+            checkerboard(cx, f64::from(w), f64::from(h), 4.0);
+            set_source(cx, &color);
+            let _ = cx.fill_preserve();
+            cx.set_source_rgba(0.0, 0.0, 0.0, 0.25);
+            cx.set_line_width(1.0);
+            let _ = cx.stroke();
         });
+        let button = gtk4::Button::builder()
+            .child(&area)
+            .tooltip_text(to_hex(&color))
+            .css_classes(["flat", "circular", "colorwheel_swatch"])
+            .build();
+        button.connect_clicked(clone!(
+            #[strong(rename_to=wheel)]
+            self,
+            move |_| {
+                let mut hsva = Hsva::from_gdk(&color);
+                if hsva.s <= f64::EPSILON {
+                    hsva.h = wheel.color.get().h;
+                }
+                wheel.changed(hsva);
+                wheel.remember_color();
+            }
+        ));
+        button
+    }
 
+    /// Lets a drawing area be pressed and dragged to set a part of the colour from the position.
+    fn draggable(&self, area: &DrawingArea, pick: impl Fn(&Self, f64, f64, f64, f64) + 'static) {
+        let pick = Rc::new(pick);
         let drag = GestureDrag::new();
-        let target = Rc::new(Cell::new(None::<DragTarget>));
-        let pick = clone!(
+        drag.connect_drag_begin(clone!(
             #[strong(rename_to=wheel)]
             self,
             #[strong]
-            target,
-            move |x: f64, y: f64| {
-                let mid = f64::from(Self::SIZE) * 0.5;
-                let (dx, dy) = (x - mid, y - mid);
-                let mut hsla = wheel.color.get();
-                match target.get() {
-                    Some(DragTarget::Hue) => {
-                        // The hue starts at the top and goes clockwise.
-                        hsla.h = (dx.atan2(-dy) / TAU).rem_euclid(1.0);
-                    }
-                    Some(DragTarget::SaturationLightness) => {
-                        hsla.s = ((dx + Self::SQUARE) / (2.0 * Self::SQUARE)).clamp(0.0, 1.0);
-                        hsla.l = (1.0 - (dy + Self::SQUARE) / (2.0 * Self::SQUARE)).clamp(0.0, 1.0);
-                    }
-                    None => return,
-                }
-                wheel.changed(hsla);
-            }
-        );
-        let pick = Rc::new(pick);
-        drag.connect_drag_begin(clone!(
-            #[strong]
-            target,
-            #[strong]
             pick,
-            move |_, x, y| {
-                let mid = f64::from(Self::SIZE) * 0.5;
-                let (dx, dy) = (x - mid, y - mid);
-                let r = dx.hypot(dy);
-                target.set(
-                    if (Self::RING_INNER - 4.0..=Self::RING_OUTER + 4.0).contains(&r) {
-                        Some(DragTarget::Hue)
-                    } else if dx.abs() <= Self::SQUARE + 4.0 && dy.abs() <= Self::SQUARE + 4.0 {
-                        Some(DragTarget::SaturationLightness)
-                    } else {
-                        None
-                    },
+            move |drag, x, y| {
+                let Some(area) = drag.widget() else { return };
+                pick(
+                    &wheel,
+                    x,
+                    y,
+                    f64::from(area.width()),
+                    f64::from(area.height()),
                 );
-                pick(x, y);
             }
         ));
         drag.connect_drag_update(clone!(
+            #[strong(rename_to=wheel)]
+            self,
             #[strong]
             pick,
             move |drag, ox, oy| {
-                if let Some((x, y)) = drag.start_point() {
-                    pick(x + ox, y + oy);
-                }
+                let (Some(area), Some((x, y))) = (drag.widget(), drag.start_point()) else {
+                    return;
+                };
+                pick(
+                    &wheel,
+                    x + ox,
+                    y + oy,
+                    f64::from(area.width()),
+                    f64::from(area.height()),
+                );
             }
         ));
         drag.connect_drag_end(clone!(
-            #[strong]
-            target,
-            move |_, _, _| target.set(None)
-        ));
-        self.area.add_controller(drag);
-
-        for scale in &self.rgb_scales {
-            scale.connect_value_changed(clone!(
-                #[strong(rename_to=wheel)]
-                self,
-                move |_| {
-                    if wheel.updating.get() {
-                        return;
-                    }
-                    let [r, g, b] = wheel.rgb_scales.each_ref().map(|s| s.value() / 255.0);
-                    let mut hsla = Hsla::from_rgba(r, g, b, wheel.color.get().a);
-                    if hsla.s <= f64::EPSILON {
-                        hsla.h = wheel.color.get().h;
-                    }
-                    wheel.changed(hsla);
-                }
-            ));
-        }
-        self.opacity_scale.connect_value_changed(clone!(
             #[strong(rename_to=wheel)]
             self,
-            move |scale| {
-                if wheel.updating.get() {
-                    return;
-                }
-                let mut hsla = wheel.color.get();
-                hsla.a = scale.value() / 100.0;
-                wheel.changed(hsla);
+            move |_, _, _| wheel.remember_color()
+        ));
+        area.add_controller(drag);
+        area.set_cursor_from_name(Some("crosshair"));
+    }
+
+    fn setup(&self) {
+        let color = self.color.clone();
+        self.field.set_draw_func(clone!(
+            #[strong]
+            color,
+            move |_, cx, w, h| draw_field(cx, f64::from(w), f64::from(h), color.get())
+        ));
+        self.hue_bar.set_draw_func(clone!(
+            #[strong]
+            color,
+            move |_, cx, w, h| draw_hue_bar(cx, f64::from(w), f64::from(h), color.get())
+        ));
+        self.alpha_bar.set_draw_func(clone!(
+            #[strong]
+            color,
+            move |_, cx, w, h| draw_alpha_bar(cx, f64::from(w), f64::from(h), color.get())
+        ));
+        self.preview.set_draw_func(clone!(
+            #[strong]
+            color,
+            move |_, cx, w, h| {
+                let (w, h) = (f64::from(w), f64::from(h));
+                rounded_rect(cx, 0.5, 0.5, w - 1.0, h - 1.0, 6.0);
+                checkerboard(cx, w, h, 5.0);
+                set_source(cx, &color.get().to_gdk());
+                let _ = cx.fill_preserve();
+                cx.set_source_rgba(0.0, 0.0, 0.0, 0.25);
+                cx.set_line_width(1.0);
+                let _ = cx.stroke();
             }
         ));
+
+        self.draggable(&self.field, |wheel, x, y, w, h| {
+            let mut hsva = wheel.color.get();
+            hsva.s = (x / w).clamp(0.0, 1.0);
+            hsva.v = (1.0 - y / h).clamp(0.0, 1.0);
+            wheel.changed(hsva);
+        });
+        self.draggable(&self.hue_bar, |wheel, _, y, _, h| {
+            let mut hsva = wheel.color.get();
+            hsva.h = (y / h).clamp(0.0, 0.999);
+            // A grey becomes a colour when a hue is picked: otherwise picking a hue would change nothing.
+            if hsva.s <= f64::EPSILON {
+                hsva.s = 1.0;
+                hsva.v = hsva.v.max(0.5);
+            }
+            wheel.changed(hsva);
+        });
+        self.draggable(&self.alpha_bar, |wheel, x, _, w, _| {
+            let mut hsva = wheel.color.get();
+            // Not fully transparent: the tool would draw nothing.
+            hsva.a = (x / w).clamp(0.01, 1.0);
+            wheel.changed(hsva);
+        });
+
         self.hex_entry.connect_activate(clone!(
             #[strong(rename_to=wheel)]
             self,
             move |entry| match parse_hex(&entry.text()) {
                 Some(color) => {
-                    entry.remove_css_class("error");
-                    let mut hsla = Hsla::from_gdk(&color);
-                    if hsla.s <= f64::EPSILON {
-                        hsla.h = wheel.color.get().h;
+                    let mut hsva = Hsva::from_gdk(&color);
+                    if hsva.s <= f64::EPSILON {
+                        hsva.h = wheel.color.get().h;
                     }
-                    wheel.changed(hsla);
+                    wheel.changed(hsva);
+                    wheel.remember_color();
                     entry.set_text(&to_hex(&color));
                 }
                 None => entry.add_css_class("error"),
@@ -399,82 +475,114 @@ impl ColorWheel {
     }
 }
 
-fn draw_wheel(cx: &cairo::Context, width: i32, height: i32, color: Hsla) {
-    let mid_x = f64::from(width) * 0.5;
-    let mid_y = f64::from(height) * 0.5;
+fn set_source(cx: &cairo::Context, color: &gdk::RGBA) {
+    cx.set_source_rgba(
+        f64::from(color.red()),
+        f64::from(color.green()),
+        f64::from(color.blue()),
+        f64::from(color.alpha()),
+    );
+}
 
-    // The hue ring, in small steps.
-    let steps = 180;
-    for i in 0..steps {
-        let h0 = f64::from(i) / f64::from(steps);
-        let h1 = f64::from(i + 1) / f64::from(steps);
-        let (r, g, b) = Hsla {
-            h: (h0 + h1) * 0.5,
+/// Fills the current path with a checkerboard, to show transparency. The path is kept.
+fn checkerboard(cx: &cairo::Context, w: f64, h: f64, cell: f64) {
+    let path = cx.copy_path();
+    cx.save().ok();
+    cx.clip();
+    let cols = (w / cell).ceil() as i32;
+    let rows = (h / cell).ceil() as i32;
+    for i in 0..cols {
+        for j in 0..rows {
+            let shade = if (i + j) % 2 == 0 { 0.95 } else { 0.78 };
+            cx.set_source_rgb(shade, shade, shade);
+            cx.rectangle(f64::from(i) * cell, f64::from(j) * cell, cell, cell);
+            let _ = cx.fill();
+        }
+    }
+    cx.restore().ok();
+    if let Ok(path) = path {
+        cx.new_path();
+        cx.append_path(&path);
+    }
+}
+
+fn rounded_rect(cx: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    cx.new_path();
+    cx.arc(x + w - r, y + r, r, -FRAC_PI_2, 0.0);
+    cx.arc(x + w - r, y + h - r, r, 0.0, FRAC_PI_2);
+    cx.arc(x + r, y + h - r, r, FRAC_PI_2, PI);
+    cx.arc(x + r, y + r, r, PI, PI + FRAC_PI_2);
+    cx.close_path();
+}
+
+/// A ring marker that can be seen on any colour.
+fn marker(cx: &cairo::Context, x: f64, y: f64, radius: f64) {
+    cx.new_path();
+    cx.arc(x, y, radius, 0.0, std::f64::consts::TAU);
+    cx.set_source_rgb(1.0, 1.0, 1.0);
+    cx.set_line_width(3.0);
+    let _ = cx.stroke_preserve();
+    cx.set_source_rgba(0.0, 0.0, 0.0, 0.6);
+    cx.set_line_width(1.0);
+    let _ = cx.stroke();
+}
+
+/// Saturation from left to right, brightness from bottom to top, for the hue.
+fn draw_field(cx: &cairo::Context, w: f64, h: f64, color: Hsva) {
+    rounded_rect(cx, 0.0, 0.0, w, h, 8.0);
+    cx.save().ok();
+    cx.clip();
+    let (r, g, b) = Hsva {
+        s: 1.0,
+        v: 1.0,
+        ..color
+    }
+    .to_rgb();
+    // White to the hue, then black from the bottom over it.
+    let across = cairo::LinearGradient::new(0.0, 0.0, w, 0.0);
+    across.add_color_stop_rgb(0.0, 1.0, 1.0, 1.0);
+    across.add_color_stop_rgb(1.0, r, g, b);
+    let _ = cx.set_source(&across);
+    let _ = cx.paint();
+    let down = cairo::LinearGradient::new(0.0, 0.0, 0.0, h);
+    down.add_color_stop_rgba(0.0, 0.0, 0.0, 0.0, 0.0);
+    down.add_color_stop_rgba(1.0, 0.0, 0.0, 0.0, 1.0);
+    let _ = cx.set_source(&down);
+    let _ = cx.paint();
+    cx.restore().ok();
+    marker(cx, color.s * w, (1.0 - color.v) * h, 7.0);
+}
+
+fn draw_hue_bar(cx: &cairo::Context, w: f64, h: f64, color: Hsva) {
+    rounded_rect(cx, 0.0, 0.0, w, h, 8.0);
+    let gradient = cairo::LinearGradient::new(0.0, 0.0, 0.0, h);
+    for i in 0..=12 {
+        let t = f64::from(i) / 12.0;
+        let (r, g, b) = Hsva {
+            h: t.min(0.9999),
             s: 1.0,
-            l: 0.5,
+            v: 1.0,
             a: 1.0,
         }
         .to_rgb();
-        cx.set_source_rgb(r, g, b);
-        // Hue 0 at the top, clockwise; a little overlap so that there are no seams.
-        let a0 = h0 * TAU - TAU / 4.0 - 0.004;
-        let a1 = h1 * TAU - TAU / 4.0 + 0.004;
-        cx.new_path();
-        cx.arc(mid_x, mid_y, ColorWheel::RING_OUTER, a0, a1);
-        cx.arc_negative(mid_x, mid_y, ColorWheel::RING_INNER, a1, a0);
-        cx.close_path();
-        let _ = cx.fill();
+        gradient.add_color_stop_rgb(t, r, g, b);
     }
+    let _ = cx.set_source(&gradient);
+    let _ = cx.fill();
+    marker(cx, w * 0.5, color.h * h, 7.0);
+}
 
-    // The square: saturation from left to right, lightness from bottom to top, for the hue.
-    let side = (2.0 * ColorWheel::SQUARE) as i32;
-    if let Ok(mut surface) = cairo::ImageSurface::create(cairo::Format::Rgb24, side, side) {
-        let stride = surface.stride() as usize;
-        if let Ok(mut data) = surface.data() {
-            for y in 0..side as usize {
-                for x in 0..side as usize {
-                    let (r, g, b) = Hsla {
-                        h: color.h,
-                        s: x as f64 / f64::from(side - 1),
-                        l: 1.0 - y as f64 / f64::from(side - 1),
-                        a: 1.0,
-                    }
-                    .to_rgb();
-                    let i = y * stride + x * 4;
-                    data[i] = (b * 255.0).round() as u8;
-                    data[i + 1] = (g * 255.0).round() as u8;
-                    data[i + 2] = (r * 255.0).round() as u8;
-                    data[i + 3] = 255;
-                }
-            }
-        }
-        let x0 = mid_x - ColorWheel::SQUARE;
-        let y0 = mid_y - ColorWheel::SQUARE;
-        let _ = cx.set_source_surface(&surface, x0, y0);
-        let _ = cx.paint();
-    }
-
-    // Markers: on the ring for the hue, in the square for saturation and lightness.
-    let marker = |x: f64, y: f64| {
-        cx.new_path();
-        cx.arc(x, y, 6.0, 0.0, TAU);
-        cx.set_source_rgb(1.0, 1.0, 1.0);
-        cx.set_line_width(3.0);
-        let _ = cx.stroke_preserve();
-        cx.set_source_rgb(0.0, 0.0, 0.0);
-        cx.set_line_width(1.0);
-        let _ = cx.stroke();
-    };
-    let ring_mid = (ColorWheel::RING_OUTER + ColorWheel::RING_INNER) * 0.5;
-    let angle = color.h * TAU;
-    marker(
-        mid_x + ring_mid * angle.sin(),
-        mid_y - ring_mid * angle.cos(),
-    );
-    marker(
-        mid_x - ColorWheel::SQUARE + color.s * 2.0 * ColorWheel::SQUARE,
-        mid_y + ColorWheel::SQUARE - color.l * 2.0 * ColorWheel::SQUARE,
-    );
+fn draw_alpha_bar(cx: &cairo::Context, w: f64, h: f64, color: Hsva) {
+    rounded_rect(cx, 0.0, 0.0, w, h, h * 0.5);
+    checkerboard(cx, w, h, 6.0);
+    let (r, g, b) = color.to_rgb();
+    let gradient = cairo::LinearGradient::new(0.0, 0.0, w, 0.0);
+    gradient.add_color_stop_rgba(0.0, r, g, b, 0.0);
+    gradient.add_color_stop_rgba(1.0, r, g, b, 1.0);
+    let _ = cx.set_source(&gradient);
+    let _ = cx.fill();
+    marker(cx, color.a * w, h * 0.5, 7.0);
 }
 
 #[cfg(test)]
@@ -482,7 +590,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hsl_round_trips_through_rgb() {
+    fn hsv_round_trips_through_rgb() {
         for (r, g, b) in [
             (1.0, 0.0, 0.0),
             (0.2, 0.6, 0.3),
@@ -490,13 +598,14 @@ mod tests {
             (0.0, 0.0, 1.0),
             (0.5, 0.5, 0.5),
             (1.0, 1.0, 1.0),
+            (0.0, 0.0, 0.0),
         ] {
-            let (r2, g2, b2) = Hsla::from_rgba(r, g, b, 1.0).to_rgb();
+            let (r2, g2, b2) = Hsva::from_rgba(r, g, b, 1.0).to_rgb();
             assert!((r - r2).abs() < 1e-9 && (g - g2).abs() < 1e-9 && (b - b2).abs() < 1e-9);
         }
-        let red = Hsla::from_rgba(1.0, 0.0, 0.0, 1.0);
-        assert_eq!((red.h, red.s, red.l), (0.0, 1.0, 0.5));
-        let blue = Hsla::from_rgba(0.0, 0.0, 1.0, 1.0);
+        let red = Hsva::from_rgba(1.0, 0.0, 0.0, 1.0);
+        assert_eq!((red.h, red.s, red.v), (0.0, 1.0, 1.0));
+        let blue = Hsva::from_rgba(0.0, 0.0, 1.0, 1.0);
         assert!((blue.h - 2.0 / 3.0).abs() < 1e-9);
     }
 
@@ -516,5 +625,11 @@ mod tests {
         );
         assert_eq!(parse_hex("#12345"), None);
         assert_eq!(parse_hex("#gg0000"), None);
+    }
+
+    #[test]
+    fn the_palette_has_no_repeats() {
+        let mut seen = std::collections::HashSet::new();
+        assert!(PALETTE.iter().all(|c| seen.insert(*c)));
     }
 }

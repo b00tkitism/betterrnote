@@ -10,14 +10,15 @@ use crate::RnAppWindow;
 use crate::colorwheel::ColorWheel;
 use gettextrs::gettext;
 use gtk4::{
-    Align, Button, CssProvider, DrawingArea, EventControllerMotion, EventControllerScroll,
-    EventControllerScrollFlags, Fixed, GestureDrag, Image, Label, MenuButton, Popover, cairo, gdk,
-    glib, glib::clone, prelude::*,
+    Align, Button, DrawingArea, EventControllerMotion, EventControllerScroll,
+    EventControllerScrollFlags, Fixed, GestureDrag, IconLookupFlags, IconPaintable, IconTheme,
+    Label, MenuButton, Popover, TextDirection, cairo, gdk, glib, glib::clone, prelude::*,
 };
 use rnote_compose::Color;
 use rnote_engine::pens::PenStyle;
 use rnote_engine::pens::pensconfig::{ToolSlotKind, ToolSlots};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 /// Size of the wheel.
@@ -102,7 +103,7 @@ fn format_size(width: f64) -> String {
 }
 
 /// What the wheel shows of a slot.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct SlotView {
     kind: ToolSlotKind,
     color: Option<Color>,
@@ -113,6 +114,8 @@ struct SlotView {
 
 #[derive(Debug, Default)]
 struct WheelState {
+    /// The icons of the tools, looked up once.
+    icons: HashMap<&'static str, IconPaintable>,
     slots: Vec<SlotView>,
     active: usize,
     /// What is under the pointer, to show what a tap or drag would do.
@@ -134,14 +137,11 @@ struct PropertyDrag {
 pub(crate) struct ToolWheel {
     root: Fixed,
     area: DrawingArea,
-    icons: Vec<Image>,
-    sizes: Vec<Label>,
     width_label: Label,
     smoothness_label: Label,
     opacity_label: Label,
     color_button: MenuButton,
     colorwheel: ColorWheel,
-    css: CssProvider,
     state: Rc<RefCell<WheelState>>,
     /// Whether the wheel is shown where the pointer was instead of in its corner.
     floating: Rc<Cell<bool>>,
@@ -177,26 +177,6 @@ impl ToolWheel {
                 y - f64::from(height) * 0.5,
             );
         };
-
-        let mut icons = Vec::new();
-        let mut sizes = Vec::new();
-        for index in 0..ToolSlots::COUNT {
-            let icon = Image::builder()
-                .pixel_size(20)
-                .can_target(false)
-                .css_classes([format!("toolwheel_slot{index}")])
-                .build();
-            let (x, y) = polar(slot_mid(index), 85.0);
-            place(icon.upcast_ref(), x, y, 24, 24);
-            let size = Label::builder()
-                .can_target(false)
-                .css_classes(["toolwheel_size", &format!("toolwheel_slot{index}")])
-                .build();
-            let (x, y) = polar(slot_mid(index), 104.0);
-            place(size.upcast_ref(), x, y, 30, 14);
-            icons.push(icon);
-            sizes.push(size);
-        }
 
         let hub_label = |x: f64, y: f64, width: i32| {
             let label = Label::builder()
@@ -246,28 +226,17 @@ impl ToolWheel {
             .can_focus(false)
             .css_classes(["toolwheel_anchor"])
             .build();
-        place(color_button.upcast_ref(), MID, MID, 2, 2);
-
-        let css = CssProvider::new();
-        if let Some(display) = gdk::Display::default() {
-            gtk4::style_context_add_provider_for_display(
-                &display,
-                &css,
-                gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
+        // At the right edge, so that the colour panel opens beside the wheel and does not cover it.
+        place(color_button.upcast_ref(), SIZE - 4.0, MID, 2, 2);
 
         Self {
             root,
             area,
-            icons,
-            sizes,
             width_label,
             smoothness_label,
             opacity_label,
             color_button,
             colorwheel,
-            css,
             state: Rc::new(RefCell::new(WheelState::default())),
             floating: Rc::new(Cell::new(false)),
             docked_visible: Rc::new(Cell::new(true)),
@@ -280,8 +249,8 @@ impl ToolWheel {
 
     pub(crate) fn init(&self, appwindow: &RnAppWindow) {
         let state = self.state.clone();
-        self.area.set_draw_func(move |_, cx, _, _| {
-            draw(cx, &state.borrow());
+        self.area.set_draw_func(move |area, cx, _, _| {
+            draw(area, cx, &mut state.borrow_mut());
         });
 
         self.area.connect_query_tooltip(clone!(
@@ -563,35 +532,6 @@ impl ToolWheel {
             })
             .collect();
 
-        let mut css = String::new();
-        for (index, view) in views.iter().enumerate() {
-            let (icon, _) = kind_icon_and_name(view.kind);
-            self.icons[index].set_icon_name(Some(icon));
-            self.sizes[index].set_text(&view.width.map(format_size).unwrap_or_default());
-            // The tool in its colour; on the filled wedge of the slot in use, in a colour that can be seen on it.
-            let color = if index == slots.active {
-                Some(match view.color {
-                    Some(color) if luminance(&color) > 0.6 => (0.0, 0.0, 0.0),
-                    _ => (1.0, 1.0, 1.0),
-                })
-            } else {
-                view.color.map(|c| {
-                    // Very light colours would not be seen on the wheel.
-                    let k = if luminance(&c) > 0.85 { 0.6 } else { 1.0 };
-                    (c.r * k, c.g * k, c.b * k)
-                })
-            };
-            if let Some((r, g, b)) = color {
-                css.push_str(&format!(
-                    ".toolwheel .toolwheel_slot{index} {{ color: rgb({}, {}, {}); }}\n",
-                    (r * 255.0).round(),
-                    (g * 255.0).round(),
-                    (b * 255.0).round()
-                ));
-            }
-        }
-        self.css.load_from_string(&css);
-
         let active = views.get(slots.active);
         self.width_label.set_text(
             &active
@@ -610,6 +550,10 @@ impl ToolWheel {
 
         {
             let mut state = self.state.borrow_mut();
+            // Nothing to redraw when nothing changed: the wheel is refreshed with the rest of the window.
+            if state.slots == views && state.active == slots.active {
+                return;
+            }
             state.slots = views;
             state.active = slots.active;
         }
@@ -691,7 +635,7 @@ fn sector(cx: &cairo::Context, a0: f64, a1: f64, r0: f64, r1: f64) {
 }
 
 /// The wheel is light in both themes, as it sits on the paper of the canvas.
-fn draw(cx: &cairo::Context, state: &WheelState) {
+fn draw(area: &DrawingArea, cx: &cairo::Context, state: &mut WheelState) {
     let (fr, fgc, fb) = (0.12, 0.12, 0.12);
     let bg = 0.99;
     let hub = 0.86;
@@ -769,6 +713,9 @@ fn draw(cx: &cairo::Context, state: &WheelState) {
         }
         let _ = cx.fill();
     }
+
+    // The tools, in their colours, and their sizes.
+    draw_slot_contents(area, cx, state);
 
     // The hub.
     cx.new_path();
@@ -869,6 +816,75 @@ fn draw(cx: &cairo::Context, state: &WheelState) {
     );
     cx.close_path();
     let _ = cx.fill();
+}
+
+/// The colour a slot's tool and size are shown in.
+fn slot_ink(slot: &SlotView, active: bool) -> gdk::RGBA {
+    let dark = gdk::RGBA::new(0.12, 0.12, 0.12, 1.0);
+    match (slot.color, active) {
+        // On the filled wedge, in a colour that can be seen on it.
+        (Some(color), true) if luminance(&color) > 0.6 => dark,
+        (_, true) => gdk::RGBA::WHITE,
+        (Some(c), false) => {
+            // Very light colours would not be seen on the wheel.
+            let k = if luminance(&c) > 0.85 { 0.6 } else { 1.0 };
+            gdk::RGBA::new((c.r * k) as f32, (c.g * k) as f32, (c.b * k) as f32, 1.0)
+        }
+        (None, false) => dark,
+    }
+}
+
+fn draw_slot_contents(area: &DrawingArea, cx: &cairo::Context, state: &mut WheelState) {
+    const ICON_SIZE: f64 = 20.0;
+    let theme = IconTheme::for_display(&area.display());
+    let scale = area.scale_factor();
+    cx.select_font_face("Sans", cairo::FontSlant::Normal, cairo::FontWeight::Bold);
+    cx.set_font_size(9.0);
+    for index in 0..state.slots.len() {
+        let slot = state.slots[index].clone();
+        let ink = slot_ink(&slot, index == state.active);
+        let (icon_name, _) = kind_icon_and_name(slot.kind);
+        let paintable = state
+            .icons
+            .entry(icon_name)
+            .or_insert_with(|| {
+                theme.lookup_icon(
+                    icon_name,
+                    &[],
+                    ICON_SIZE as i32,
+                    scale,
+                    TextDirection::None,
+                    IconLookupFlags::FORCE_SYMBOLIC,
+                )
+            })
+            .clone();
+        let (x, y) = polar(slot_mid(index), 85.0);
+        let snapshot = gtk4::Snapshot::new();
+        paintable.snapshot_symbolic(&snapshot, ICON_SIZE, ICON_SIZE, &[ink]);
+        if let Some(node) = snapshot.to_node() {
+            cx.save().ok();
+            cx.translate(x - ICON_SIZE * 0.5, y - ICON_SIZE * 0.5);
+            node.draw(cx);
+            cx.restore().ok();
+        }
+        if let Some(width) = slot.width {
+            let text = format_size(width);
+            let (tx, ty) = polar(slot_mid(index), 104.0);
+            if let Ok(extents) = cx.text_extents(&text) {
+                cx.move_to(
+                    tx - extents.width() * 0.5 - extents.x_bearing(),
+                    ty - extents.height() * 0.5 - extents.y_bearing(),
+                );
+                cx.set_source_rgba(
+                    f64::from(ink.red()),
+                    f64::from(ink.green()),
+                    f64::from(ink.blue()),
+                    1.0,
+                );
+                let _ = cx.show_text(&text);
+            }
+        }
+    }
 }
 
 fn rounded_rect(cx: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {

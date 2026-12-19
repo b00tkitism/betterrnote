@@ -271,6 +271,7 @@ impl Engine {
         // pop clip
         snapshot.pop();
 
+        self.draw_artboard_to_gtk_snapshot(snapshot);
         self.draw_origin_indicator_to_gtk_snapshot(snapshot)?;
 
         snapshot.restore();
@@ -411,6 +412,35 @@ impl Engine {
         }
 
         Ok(())
+    }
+
+    /// The artboard: the canvas outside it is dimmed, and it has a thin frame.
+    #[cfg(feature = "ui")]
+    fn draw_artboard_to_gtk_snapshot(&self, snapshot: &gtk4::Snapshot) {
+        use crate::ext::GrapheneRectExt;
+        use gtk4::{gdk, graphene, gsk, prelude::*};
+        use p2d::bounding_volume::BoundingVolume;
+
+        let Some(artboard) = self.document.artboard else {
+            return;
+        };
+        let total_zoom = self.camera.total_zoom();
+        let viewport = self.camera.viewport().loosened(2.0 / total_zoom);
+        let dim = gdk::RGBA::new(0.5, 0.5, 0.5, 0.16);
+        for part in artboard.outside_parts(viewport) {
+            snapshot.append_color(&dim, &graphene::Rect::from_p2d_aabb(part));
+        }
+        let bounds = artboard.bounds();
+        if !bounds.intersects(&viewport) {
+            return;
+        }
+        let width = (1.0 / total_zoom) as f32;
+        let frame = gdk::RGBA::new(0.25, 0.25, 0.25, 0.7);
+        snapshot.append_border(
+            &gsk::RoundedRect::from_rect(graphene::Rect::from_p2d_aabb(bounds), 0.0),
+            &[width; 4],
+            &[frame; 4],
+        );
     }
 
     /// Draw the document origin indicator cross.
