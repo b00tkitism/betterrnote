@@ -23,6 +23,10 @@ mod imp {
         #[template_child]
         pub(crate) toolstyle_nudge_toggle: TemplateChild<ToggleButton>,
         #[template_child]
+        pub(crate) nudge_size_menubutton: TemplateChild<MenuButton>,
+        #[template_child]
+        pub(crate) nudge_size_scale: TemplateChild<gtk4::Scale>,
+        #[template_child]
         pub(crate) verticalspace_menubutton: TemplateChild<MenuButton>,
         #[template_child]
         pub(crate) verticalspace_popover: TemplateChild<Popover>,
@@ -230,6 +234,33 @@ impl RnToolsPage {
             }
         ));
 
+        imp.nudge_size_scale.connect_value_changed(clone!(
+            #[weak]
+            appwindow,
+            move |scale| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .tools_config
+                    .nudge_tool_config
+                    .set_size(scale.value());
+                if let Some(canvas) = appwindow.active_tab_canvas() {
+                    canvas.queue_draw();
+                }
+            }
+        ));
+
+        imp.nudge_size_menubutton.connect_active_notify(clone!(
+            #[weak(rename_to=toolspage)]
+            self,
+            move |menubutton| {
+                if menubutton.is_active() {
+                    toolspage.set_tool_style(ToolStyle::Nudge);
+                }
+            }
+        ));
+
         imp.verticalspace_menubutton.connect_active_notify(clone!(
             #[weak(rename_to=toolspage)]
             self,
@@ -312,6 +343,8 @@ impl RnToolsPage {
         self.set_tool_style(tools_config.style);
 
         let imp = self.imp();
+        imp.nudge_size_scale
+            .set_value(tools_config.nudge_tool_config.size());
         imp.verticalspace_limit_movement_vertical_bordersrow
             .set_active(
                 tools_config

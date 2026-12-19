@@ -134,7 +134,7 @@ The completion percentages at the end are counted from the rows of this table; t
 
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| NUD-001 | Nudge tool (vector deformation) | PARTIAL | **Pull** is implemented from the reference formulas (`rnote_compose::penpath::nudge`, `pens/tools/nudge.rs`): grab within 10 px, Gaussian falloff along the stroke with σ = (size/2)/0.3, stroke ends pinned, steeper falloff when an end is grabbed; undoable; raw input follows. 8 + 7 tests; not tried by hand | **Push** (starting off a stroke, pushes with a circle), size control in the UI, 15 px touch tolerance | P1 | Radius, strength, falloff; modifies geometry; undoable |
+| NUD-001 | Nudge tool (vector deformation) | TESTED | Pull and push, from the reference formulas (`rnote_compose::penpath::nudge`, `pens/tools/nudge.rs`). **Pull**: grab within 10 px, Gaussian falloff along the stroke with σ = (size/2)/0.3, ends pinned, steeper when an end is grabbed. **Push**: start next to strokes; the first stroke inside the tool circle is moved to its edge, in steps of half the radius. Size 4–400 px on the Tools page. Undoable; raw input follows. 8 + 11 tests; not tried by hand | 15 px tolerance for touch (the pen event carries no input type); brush strokes only | P1 | Radius, strength, falloff; modifies geometry; undoable |
 | SLC-001 | Slice tool (exact path split) | NOT_STARTED | — | reference: `input-slice-Tool`, `SliceHighlightPoint` | P1 | Split at intersection, properties preserved |
 | ERS-001 | Whole-stroke eraser | IMPLEMENTED (upstream) | `EraserStyle::TrashCollidingStrokes` | — | P0 | |
 | ERS-002 | Partial eraser | PARTIAL | `SplitCollidingStrokes` at segment granularity | exact geometry | P1 | |
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 99 (29 compose, 70 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 103 (29 compose, 74 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -248,7 +248,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 2 | 0 | 40 % |
 | Transformations | 7 | 4 | 0 | 57 % |
-| Nudge/Slice/Eraser/Masks | 5 | 1 | 2 | 20 % |
+| Nudge/Slice/Eraser/Masks | 5 | 2 | 1 | 40 % |
 | Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 3 | 1 | 38 % |
 | Measurement | 2 | 0 | 1 | 0 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **57** | **32** | **46 %** |
+| **All** | **124** | **58** | **31** | **47 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

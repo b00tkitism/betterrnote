@@ -87,8 +87,9 @@ Classes: `nudge::Tool`, `nudge::PullTool`, `nudge::PushTool`, `drawing::NudgeSet
   - When the grab is at one end of the stroke, the Gaussian is shifted by σ and renormalised: `g(x) = exp(−(σ+x)²/2σ²) / exp(−1/2)`.
 - **Pull, grab between two points** (`sub_18093A580`): with t = fraction from the nearer point (≤ 0.5) and ℓ = their distance: `far = max(t ≤ 0.3 ? 0 : (t − 0.3)·5, w((1 − t)·ℓ))`, `near = (1 − far·t)/(1 − t)`. The grabbed position therefore moves exactly with the pointer.
 - **Pull, update** (`sub_18093CBB0`, `sub_180938650`, `sub_180937F00`): every point = original point + weight × (pointer − start), computed in screen space from the stroke as it was at the start.
-- **Push, update** (`sub_18093CC40`): the pointer movement is split into steps of at most radius × 0.5, each applied by `sub_18093B9B0` (not read yet).
-- Rnote: the pull is implemented with these formulas. Own choices: the default size (40 px; the reference keeps it in its settings), how Bézier control points follow (interpolated from the two anchors), and pulling the retained raw input at the matching place. Push is not implemented.
+- **Push, update** (`sub_18093CC40`): the pointer movement is split into steps of at most radius × 0.5, each applied by `sub_18093B9B0`.
+- **Push, step** (`sub_18093B9B0`): the first stroke found within the radius is kept for the whole gesture. With N the point of that stroke nearest to the pointer P: nothing happens if |N − P| ≥ radius. Otherwise the direction is N − P (the movement direction if they coincide), reversed when the angle between N − P and N − P_previous is more than a quarter turn (the pointer crossed the stroke). A pull adjustment is built at N with the same σ and applied with the delta (P + radius · direction) − N, which puts N on the edge of the circle.
+- Rnote: pull and push are implemented with these formulas. Own choices: the default size (40 px; the reference keeps it in its settings), how Bézier control points follow (interpolated from the two anchors), and pulling the retained raw input at the matching place.
 
 ## Other leads (not yet analysed)
 

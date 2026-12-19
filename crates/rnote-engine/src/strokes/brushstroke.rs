@@ -94,6 +94,10 @@ impl BrushStroke {
         let anchors = self.path.anchors();
         let (grab, dist) = nudge::nearest_on_polyline(&anchors, pos)?;
         let path = nudge::pull_weights(&anchors, grab, sigma);
+        let grabbed = anchors[(grab.floor() as usize).min(anchors.len() - 1)].lerp(
+            anchors[(grab.ceil() as usize).min(anchors.len() - 1)],
+            grab.fract(),
+        );
         // The raw input is pulled at the place nearest to the one grabbed on the path, so that
         // smoothing the stroke again later gives the nudged shape.
         let raw = self
@@ -101,15 +105,14 @@ impl BrushStroke {
             .as_ref()
             .and_then(|raw| {
                 let points = raw.elements.iter().map(|e| e.pos).collect::<Vec<_>>();
-                let grabbed = anchors[(grab.floor() as usize).min(anchors.len() - 1)].lerp(
-                    anchors[(grab.ceil() as usize).min(anchors.len() - 1)],
-                    grab.fract(),
-                );
                 let (raw_grab, _) = nudge::nearest_on_polyline(&points, grabbed)?;
                 Some(nudge::pull_weights(&points, raw_grab, sigma))
             })
             .unwrap_or_default();
-        Some((dist, crate::pens::tools::NudgeWeights { path, raw }))
+        Some((
+            dist,
+            crate::pens::tools::NudgeWeights { path, raw, grabbed },
+        ))
     }
 
     /// Moves every point of the stroke by its weight times `delta`. The geometry then needs to be updated.

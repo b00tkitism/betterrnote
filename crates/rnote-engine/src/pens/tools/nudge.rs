@@ -16,8 +16,13 @@ use std::time::Instant;
 enum NudgeState {
     #[default]
     Idle,
-    /// The pen is down, but not on a stroke.
-    Missed,
+    /// The pen went down next to the strokes: a stroke that gets inside the tool circle is pushed along.
+    Pushing {
+        /// The pushed stroke, and how it was before, once one was found.
+        pushed: Option<(StrokeKey, Box<BrushStroke>)>,
+        /// The previous pen position.
+        last: Vector2,
+    },
     /// A stroke is pulled.
     Pulling {
         key: StrokeKey,
@@ -33,10 +38,15 @@ enum NudgeState {
 pub(crate) struct NudgeWeights {
     pub(crate) path: Vec<f64>,
     pub(crate) raw: Vec<f64>,
+    /// The grabbed position on the path.
+    pub(crate) grabbed: Vector2,
 }
 
-/// Pulls on brush strokes: the grabbed part follows the pen, the rest of the stroke follows less
-/// the farther along the stroke it is, and the ends of the stroke stay in place.
+/// Reshapes brush strokes.
+///
+/// - Pull: when the pen goes down on a stroke, the grabbed part follows the pen, the rest of the stroke
+///   follows less the farther along the stroke it is, and the ends of the stroke stay in place.
+/// - Push: when the pen goes down next to the strokes, the tool circle pushes the first stroke it touches.
 #[derive(Debug, Clone, Default)]
 pub(super) struct NudgeTool {
     state: NudgeState,
@@ -51,18 +61,85 @@ impl NudgeTool {
     const DARK_COLOR: piet::Color = color::GNOME_DARKS[3].with_a8(200);
     const LIGHT_COLOR: piet::Color = color::GNOME_BRIGHTS[1].with_a8(200);
 
+    /// The radius of the tool and the reach of its falloff, in document coordinates.
+    fn radius_and_sigma(engine_view: &EngineViewMut) -> (f64, f64) {
+        let total_zoom = engine_view.camera.total_zoom();
+        let size = engine_view
+            .config
+            .pens_config
+            .tools_config
+            .nudge_tool_config
+            .size();
+        (
+            size * 0.5 / total_zoom,
+            nudge::sigma_for_size(size) / total_zoom,
+        )
+    }
+
+    /// One step of pushing with the tool circle at `pos`, coming from `prev`.
+    ///
+    /// The place of the stroke nearest to the centre of the circle is moved out to its edge,
+    /// and the rest of the stroke follows as when it is pulled there.
+    /// Returns whether the stroke was changed.
+    fn push_step(
+        engine_view: &mut EngineViewMut,
+        pushed: &mut Option<(StrokeKey, Box<BrushStroke>)>,
+        pos: Vector2,
+        prev: Vector2,
+    ) -> bool {
+        let (radius, sigma) = Self::radius_and_sigma(engine_view);
+        if pushed.is_none() {
+            // The first stroke that gets inside the circle is the one that is pushed.
+            *pushed = Self::grab_within(engine_view, pos, radius, false).and_then(|(key, _)| {
+                match engine_view.store.get_stroke_ref(key) {
+                    Some(Stroke::BrushStroke(b)) => Some((key, Box::new(b.clone()))),
+                    _ => None,
+                }
+            });
+        }
+        let Some((key, _)) = pushed else {
+            return false;
+        };
+        let Some(Stroke::BrushStroke(brushstroke)) = engine_view.store.get_stroke_mut(*key) else {
+            return false;
+        };
+        let Some((dist, weights)) = brushstroke.nudge_grab(pos, sigma) else {
+            return false;
+        };
+        if dist >= radius {
+            return false;
+        }
+        let nearest = weights.grabbed;
+        let mut dir = nearest - pos;
+        if dir.length_squared() == 0.0 {
+            dir = pos - prev;
+        } else if dir.dot(nearest - prev) < 0.0 {
+            // The pen went across the stroke: it stays ahead of the pen instead of jumping behind it.
+            dir = -dir;
+        }
+        let Some(dir) = dir.try_normalize() else {
+            return false;
+        };
+        brushstroke.nudge(&weights, pos + dir * radius - nearest);
+        true
+    }
+
     /// The brush stroke nearest to `pos` that can be grabbed, with its weights.
     fn grab(engine_view: &EngineViewMut, pos: Vector2) -> Option<(StrokeKey, NudgeWeights)> {
-        let total_zoom = engine_view.camera.total_zoom();
-        let tolerance = Self::GRAB_TOLERANCE / total_zoom;
-        let sigma = nudge::sigma_for_size(
-            engine_view
-                .config
-                .pens_config
-                .tools_config
-                .nudge_tool_config
-                .size(),
-        ) / total_zoom;
+        let tolerance = Self::GRAB_TOLERANCE / engine_view.camera.total_zoom();
+        Self::grab_within(engine_view, pos, tolerance, true)
+    }
+
+    /// The brush stroke nearest to `pos` and not farther away than `tolerance`, with its weights.
+    ///
+    /// With `from_outline` the distance is measured from the outline of the strokes, else from their paths.
+    fn grab_within(
+        engine_view: &EngineViewMut,
+        pos: Vector2,
+        tolerance: f64,
+        from_outline: bool,
+    ) -> Option<(StrokeKey, NudgeWeights)> {
+        let (_, sigma) = Self::radius_and_sigma(engine_view);
 
         engine_view
             .store
@@ -78,8 +155,11 @@ impl NudgeTool {
                     return None;
                 };
                 let (dist, weights) = brushstroke.nudge_grab(pos, sigma)?;
-                // Measured from the outline of the stroke.
-                let dist = (dist - brushstroke.style.stroke_width() * 0.5).max(0.0);
+                let dist = if from_outline {
+                    (dist - brushstroke.style.stroke_width() * 0.5).max(0.0)
+                } else {
+                    dist
+                };
                 (dist <= tolerance).then_some((key, dist, weights))
             })
             // The nearest stroke wins, the topmost one among equally near ones.
@@ -143,9 +223,12 @@ impl NudgeTool {
                             start: element.pos,
                             weights,
                         },
-                        _ => NudgeState::Missed,
+                        _ => NudgeState::Idle,
                     },
-                    None => NudgeState::Missed,
+                    None => NudgeState::Pushing {
+                        pushed: None,
+                        last: element.pos,
+                    },
                 };
                 widget_flags.redraw = true;
                 in_progress
@@ -164,12 +247,65 @@ impl NudgeTool {
                 propagate: EventPropagation::Proceed,
                 progress: PenProgress::Idle,
             },
-            (NudgeState::Missed, PenEvent::Down { element, .. }) => {
-                self.pos = Some(element.pos);
+            (
+                NudgeState::Pushing { pushed, last },
+                event @ (PenEvent::Down { .. } | PenEvent::Up { .. }),
+            ) => {
+                let (pos, is_up) = match event {
+                    PenEvent::Down { element, .. } => (element.pos, false),
+                    PenEvent::Up { element, .. } => (element.pos, true),
+                    _ => unreachable!(),
+                };
+                self.pos = Some(pos);
+                // The movement is taken in steps of at most half the radius, so that fast movements
+                // do not jump over a stroke.
+                let (radius, _) = Self::radius_and_sigma(engine_view);
+                let steps = ((pos - *last).length() / (radius * 0.5))
+                    .ceil()
+                    .clamp(1.0, 256.0);
+                let mut changed = false;
+                let mut prev = *last;
+                for i in 1..=(steps as usize) {
+                    let step_pos = last.lerp(pos, i as f64 / steps);
+                    changed |= Self::push_step(engine_view, pushed, step_pos, prev);
+                    prev = step_pos;
+                }
+                *last = pos;
+                if let Some((key, _)) = pushed
+                    && changed
+                {
+                    engine_view.store.update_geometry_for_stroke(*key);
+                    engine_view.store.regenerate_rendering_for_stroke(
+                        *key,
+                        engine_view.camera.viewport(),
+                        engine_view.camera.image_scale(),
+                    );
+                    widget_flags.store_modified = true;
+                }
                 widget_flags.redraw = true;
-                in_progress
+                if is_up {
+                    if pushed.is_some() {
+                        widget_flags |= engine_view.store.record(now);
+                        widget_flags |= engine_view
+                            .document
+                            .resize_autoexpand(engine_view.store, engine_view.camera);
+                    }
+                    self.state = NudgeState::Idle;
+                    finished
+                } else {
+                    in_progress
+                }
             }
-            (NudgeState::Missed, PenEvent::Up { .. } | PenEvent::Cancel) => {
+            (NudgeState::Pushing { pushed, .. }, PenEvent::Cancel) => {
+                if let Some((key, original)) = pushed {
+                    Self::apply(
+                        engine_view,
+                        *key,
+                        original,
+                        &NudgeWeights::default(),
+                        Vector2::ZERO,
+                    );
+                }
                 self.state = NudgeState::Idle;
                 widget_flags.redraw = true;
                 finished
@@ -224,7 +360,7 @@ impl NudgeTool {
                 self.state = NudgeState::Idle;
                 finished
             }
-            (NudgeState::Missed | NudgeState::Pulling { .. }, _) => EventResult {
+            (NudgeState::Pushing { .. } | NudgeState::Pulling { .. }, _) => EventResult {
                 handled: false,
                 propagate: EventPropagation::Proceed,
                 progress: PenProgress::InProgress,

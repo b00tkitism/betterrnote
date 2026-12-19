@@ -159,7 +159,7 @@ fn only_a_stroke_under_the_pen_is_grabbed() {
     let (before_a, before_b) = (anchors(&engine, a), anchors(&engine, b));
     nudge_tool(&mut engine);
 
-    // Too far from any stroke: nothing moves.
+    // Far from any stroke and moving away: nothing moves.
     drag(
         &mut engine,
         Vector2::new(500.0, 400.0),
@@ -272,4 +272,81 @@ fn a_nudged_smoothed_stroke_keeps_its_shape_when_smoothed_again() {
     let _ = loaded.load_snapshot(snapshot);
     let loaded_key = loaded.store.stroke_keys_as_rendered()[0];
     assert!((y_at(&anchors(&loaded, loaded_key), 500.0) - resmoothed).abs() < 0.01);
+}
+
+fn distance_to_stroke(points: &[Vector2], pos: Vector2) -> f64 {
+    rnote_compose::penpath::nudge::nearest_on_polyline(points, pos)
+        .unwrap()
+        .1
+}
+
+#[test]
+fn pushing_moves_a_stroke_ahead_of_the_tool() {
+    let mut engine = Engine::default();
+    let key = draw_line(&mut engine, 300.0, PenPathBuilderType::Simple);
+    let before = anchors(&engine, key);
+    nudge_tool(&mut engine);
+    // Default size 40: radius 20. Start well above the stroke and move down across where it was.
+    let end = Vector2::new(500.0, 340.0);
+    drag(&mut engine, Vector2::new(500.0, 240.0), end);
+
+    let after = anchors(&engine, key);
+    // The stroke is pushed down, ahead of the tool, and sits on the edge of the circle.
+    let pushed = y_at(&after, 500.0);
+    assert!((pushed - 360.0).abs() < 0.5, "{pushed}");
+    assert!((distance_to_stroke(&after, end) - 20.0).abs() < 0.5);
+    // Nothing was pushed upwards, and the ends did not move.
+    assert!(after.iter().all(|p| p.y >= 300.0 - 1e-9));
+    assert!((after[0] - before[0]).length() < 1e-9);
+    assert!((after[after.len() - 1] - before[before.len() - 1]).length() < 1e-9);
+    // The bump falls off to the sides.
+    assert!(y_at(&after, 600.0) < y_at(&after, 540.0) && y_at(&after, 540.0) < pushed);
+
+    // One push is one undo step.
+    let _ = engine.undo(Instant::now());
+    assert_eq!(anchors(&engine, key), before);
+}
+
+#[test]
+fn a_fast_push_does_not_jump_over_the_stroke() {
+    let mut engine = Engine::default();
+    let key = draw_line(&mut engine, 300.0, PenPathBuilderType::Simple);
+    nudge_tool(&mut engine);
+    // A single large movement from far above to far below the stroke.
+    let now = Instant::now();
+    let _ = engine.handle_pen_event(down(Vector2::new(500.0, 200.0)), None, now);
+    let _ = engine.handle_pen_event(up(Vector2::new(500.0, 420.0)), None, now);
+    let pushed = y_at(&anchors(&engine, key), 500.0);
+    assert!((pushed - 440.0).abs() < 0.5, "{pushed}");
+}
+
+#[test]
+fn a_cancelled_push_restores_the_stroke() {
+    let mut engine = Engine::default();
+    let key = draw_line(&mut engine, 300.0, PenPathBuilderType::Simple);
+    let before = anchors(&engine, key);
+    nudge_tool(&mut engine);
+    let now = Instant::now();
+    let _ = engine.handle_pen_event(down(Vector2::new(500.0, 250.0)), None, now);
+    let _ = engine.handle_pen_event(down(Vector2::new(500.0, 320.0)), None, now);
+    assert_ne!(anchors(&engine, key), before);
+    let _ = engine.handle_pen_event(PenEvent::Cancel, None, now);
+    assert_eq!(anchors(&engine, key), before);
+}
+
+#[test]
+fn pushing_only_moves_the_first_stroke_it_touches() {
+    let mut engine = Engine::default();
+    let a = draw_line(&mut engine, 300.0, PenPathBuilderType::Simple);
+    let b = draw_line(&mut engine, 400.0, PenPathBuilderType::Simple);
+    let before_b = anchors(&engine, b);
+    nudge_tool(&mut engine);
+    // Push the first stroke down onto and past the second one.
+    drag(
+        &mut engine,
+        Vector2::new(500.0, 240.0),
+        Vector2::new(500.0, 420.0),
+    );
+    assert!(y_at(&anchors(&engine, a), 500.0) > 430.0);
+    assert_eq!(anchors(&engine, b), before_b);
 }
