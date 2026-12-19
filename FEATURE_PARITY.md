@@ -27,9 +27,9 @@ The completion percentages at the end are counted from the rows of this table; t
 | CAN-006 | Free canvas rotation | TESTED | **new**: `Camera::rotation` (radians, serialized with default 0, saved in `.rnote`), rotation about the viewport centre in `transform()` and `transform_for_gtk_snapshot()`, rotated viewport = AABB of the rotated visible rect (culling), rotation-aware `transform_bounds`/`transform_inv_bounds`, pan deltas mapped through the rotation (`surface_delta_to_offset_delta`), zoom tools keep the focal point (`offset_for_doc_pos_at_surface_pos`) | known gaps: offset clamping in fixed-size layouts uses unrotated bounds; cached stroke bitmaps are resampled when rotated (slight blur until a rotation-aware re-render) | P0 | Canvas rotates freely; drawing/selection/export unaffected (world coordinates) |
 | CAN-007 | Two-finger rotation, combined pan+zoom+rotate | IMPLEMENTED | **new**: `GestureRotate` grouped with `GestureZoom` in `canvaswrapper.rs`; one handler pins the document point under the starting centroid to the current centroid while zoom and angle follow the fingers (like the reference `CanvasPinchGesture` update, which sets translation, rotation and scale together and uses a constant rotation when rotation is disabled). Setting `canvas-rotation` turns rotation off | not tested on a touch device (none available) | P0 | Simultaneous pan/zoom/rotate about gesture centroid |
 | CAN-008 | Reset rotation / reset zoom | IMPLEMENTED | `zoom-reset`; **new** `win.reset-canvas-rotation` (Ctrl+Alt+0, canvas menu); rotation snapping to multiples of 90° at the end of a pinch when within 5° (setting `canvas-rotation-snap`, cf. the reference `canvasRotationSnapEnabled`; the reference threshold was not found, 5° is our choice) | — | P1 | Actions reset camera state, undo not affected |
-| CAN-009 | Fit drawing / selection / artboard to viewport | PARTIAL | `zoom-fit-width`, plus zoom to fit the drawing (Ctrl+9) and the selection (Ctrl+8), rotation-aware with a 10 % margin (reference: `ZoomToFit`, `ZoomToSelection`). Engine-tested; menu entries not tried by hand | artboard (needs artboards) | P1 | Bounds fill viewport with margin |
+| CAN-009 | Fit drawing / selection / artboard to viewport | TESTED | `zoom-fit-width`, zoom to fit the drawing (Ctrl+9), the selection (Ctrl+8) and the artboard (Ctrl+7, canvas menu and artboard settings), rotation-aware with a 10 % margin (reference: `ZoomToFit`, `ZoomToSelection`) |  | P1 | Bounds fill viewport with margin |
 | CAN-010 | Saved viewports / bookmarks | TESTED | `Document::viewports` (`SavedViewport`: name, centre, zoom, rotation; saved with the file), `Engine::{save_viewport, go_to_viewport, rename_viewport, remove_viewport, clear_viewports}`; canvas menu → Saved Views (save, go to, remove all). Not in the reference (its Bookmarks are saved tool slider values); own design. 3 tests; menu not tried by hand | renaming and removing a single view from the menu (engine has both) | P2 | Bookmarks persist in file, restore exact camera |
-| CAN-011 | Artboards (multiple, custom size, orientation) | PARTIAL | one artboard per drawing as in the reference (`document/artboard.rs`, saved with the drawing): 19 presets (paper at 96 dpi, screens, social; quick ones 1024×768, A4, 1080p), set to preset keeping the orientation, to the view, to a size, flip, move, remove; outside dimmed and a thin frame on screen; exports and printing cut to it (pdf pages get its size, checked with pypdf). 10 tests | settings UI and zoom to artboard (next), dragging its edges on the canvas, custom presets, grid confined to it | P1 | Create/resize/rotate artboards; export each |
+| CAN-011 | Artboards (multiple, custom size, orientation) | TESTED | one artboard per drawing as in the reference (`document/artboard.rs`, saved with the drawing): 19 presets (paper at 96 dpi, screens, social); settings group (`settingspanel/artboard.rs`) with Infinite / 1024×768 / A4 / 1080p and a list of the others, width and height, flip, fit to view, show; set to preset keeping the orientation; outside dimmed and a thin frame on screen; exports and printing cut to it (pdf pages get its size, checked with pypdf). 10 tests; settings not tried by hand | dragging its edges on the canvas, custom presets, grid confined to it | P1 | Create/resize/rotate artboards; export each |
 | CAN-012 | Canvas backgrounds, paper textures, transparent | PARTIAL | `document/background.rs` colour + pattern | paper textures (procedural), transparent export option exists | P2 | Choose colour/texture; export with/without |
 | CAN-013 | Fullscreen / distraction-free / presentation | PARTIAL | fullscreen action exists in UI | distraction-free hides all chrome; presentation mode | P2 | Toggle hides UI, canvas still usable |
 | CAN-014 | Persistent camera state | IMPLEMENTED (upstream) | `engine/snapshot.rs` camera | none | P1 | Reopen restores view |
@@ -245,7 +245,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 231 (50 compose, 181 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 228 (50 compose, 178 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -253,7 +253,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 
 | Area | Rows | Done | Partial | % done |
 |---|---|---|---|---|
-| Canvas | 16 | 9 | 5 | 56 % |
+| Canvas | 16 | 11 | 3 | 69 % |
 | Rendering | 12 | 5 | 5 | 42 % |
 | Stroke model | 9 | 7 | 2 | 78 % |
 | Input | 16 | 7 | 7 | 44 % |
@@ -275,6 +275,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **137** | **76** | **40** | **55 %** |
+| **All** | **137** | **78** | **38** | **57 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

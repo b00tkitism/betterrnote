@@ -117,6 +117,12 @@
             <property name="title" translatable="yes">Tool Wheel</property>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Zoom to the Artboard</property>
+                <property name="accelerator">&lt;ctrl&gt;7</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkShortcutsShortcut">
                 <property name="title" translatable="yes">Switch to Tool Slot 1 … 8</property>
                 <property name="accelerator">&lt;alt&gt;1 &lt;alt&gt;8</property>
               </object>

@@ -402,7 +402,11 @@ impl RnAppWindow {
                 ));
         }
         // Zoom to fit the whole drawing, or the selection
-        for (name, selection) in [("zoom-fit-content", false), ("zoom-fit-selection", true)] {
+        for (name, what) in [
+            ("zoom-fit-content", 0),
+            ("zoom-fit-selection", 1),
+            ("zoom-fit-artboard", 2),
+        ] {
             let action = gio::SimpleAction::new(name, None);
             action.connect_activate(clone!(
                 #[weak(rename_to=appwindow)]
@@ -412,10 +416,10 @@ impl RnAppWindow {
                         return;
                     };
                     let canvas = wrapper.canvas();
-                    let bounds = if selection {
-                        canvas.engine_ref().selection_bounds()
-                    } else {
-                        canvas.engine_ref().content_bounds()
+                    let bounds = match what {
+                        1 => canvas.engine_ref().selection_bounds(),
+                        2 => canvas.engine_ref().artboard().map(|a| a.bounds()),
+                        _ => canvas.engine_ref().content_bounds(),
                     };
                     let Some(bounds) = bounds else {
                         return;
@@ -1628,6 +1632,7 @@ impl RnAppWindow {
         app.set_accels_for_action("win.selection-flip-vertical", &["<Ctrl><Alt>h"]);
         app.set_accels_for_action("win.zoom-fit-content", &["<Ctrl>9", "<Ctrl>KP_9"]);
         app.set_accels_for_action("win.zoom-fit-selection", &["<Ctrl>8", "<Ctrl>KP_8"]);
+        app.set_accels_for_action("win.zoom-fit-artboard", &["<Ctrl>7", "<Ctrl>KP_7"]);
         app.set_accels_for_action("win.zoom-out", &["<Ctrl>minus", "<Ctrl>KP_Subtract"]);
         app.set_accels_for_action("win.import-file", &["<Ctrl><Shift>i"]);
         app.set_accels_for_action("win.undo", &["<Ctrl>z"]);

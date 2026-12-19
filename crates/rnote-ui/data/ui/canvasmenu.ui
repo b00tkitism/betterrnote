@@ -87,6 +87,10 @@
             <attribute name="label" translatable="yes">Zoom to Se_lection</attribute>
             <attribute name="action">win.zoom-fit-selection</attribute>
           </item>
+          <item>
+            <attribute name="label" translatable="yes">Zoom to _Artboard</attribute>
+            <attribute name="action">win.zoom-fit-artboard</attribute>
+          </item>
           <submenu>
             <attribute name="label" translatable="yes">Saved _Views</attribute>
             <section>

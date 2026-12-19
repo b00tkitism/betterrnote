@@ -1,4 +1,5 @@
 // Modules
+mod artboard;
 mod penmoderow;
 mod penshortcutmodels;
 mod penshortcutrow;
@@ -34,6 +35,7 @@ mod imp {
     #[template(resource = "/com/github/flxzt/rnote/ui/settingspanel.ui")]
     pub(crate) struct RnSettingsPanel {
         pub(crate) temporary_format: RefCell<Format>,
+        pub(crate) artboard_group: RefCell<Option<super::artboard::ArtboardGroup>>,
         pub(crate) app_restart_toast_singleton: RefCell<Option<adw::Toast>>,
 
         #[template_child]
@@ -92,6 +94,8 @@ mod imp {
         pub(crate) format_apply_button: TemplateChild<Button>,
         #[template_child]
         pub(crate) doc_preferences_group: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
+        pub(crate) format_preferences_group: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
         pub(crate) doc_save_preset_button: TemplateChild<Button>,
         #[template_child]
@@ -424,6 +428,9 @@ impl RnSettingsPanel {
         self.refresh_doc_ui(appwindow);
         self.refresh_shortcuts_ui(appwindow);
         self.refresh_lock_ui(appwindow);
+        if let Some(group) = self.imp().artboard_group.borrow().as_ref() {
+            group.refresh(appwindow);
+        }
     }
 
     fn refresh_general_ui(&self, appwindow: &RnAppWindow) {
@@ -566,6 +573,22 @@ impl RnSettingsPanel {
         self.setup_format(appwindow);
         self.setup_doc(appwindow);
         self.setup_shortcuts(appwindow);
+        self.setup_artboard(appwindow);
+    }
+
+    /// The artboard group goes right after the page format, before the document.
+    fn setup_artboard(&self, appwindow: &RnAppWindow) {
+        let imp = self.imp();
+        let group = artboard::ArtboardGroup::new();
+        if let Some(parent) = imp
+            .doc_preferences_group
+            .parent()
+            .and_downcast::<gtk4::Box>()
+        {
+            parent.insert_child_after(group.widget(), Some(&*imp.format_preferences_group));
+        }
+        group.init(appwindow);
+        imp.artboard_group.replace(Some(group));
     }
 
     fn setup_general(&self, appwindow: &RnAppWindow) {
