@@ -297,3 +297,27 @@ fn pieces_of_a_smoothed_stroke_can_be_smoothed_again_and_saved() {
     let _ = loaded.load_snapshot(snapshot);
     assert_eq!(self::extents(&loaded).len(), 2);
 }
+
+#[test]
+fn the_eraser_in_split_mode_cuts_exactly_at_its_edge() {
+    use p2d::bounding_volume::Aabb;
+
+    let mut engine = Engine::default();
+    let key = draw_line(&mut engine, 300.0, PenPathBuilderType::Simple);
+    let half_width = match engine.store.get_stroke_ref(key).unwrap() {
+        Stroke::BrushStroke(b) => b.style.stroke_width() * 0.5,
+        _ => unreachable!(),
+    };
+    // The eraser is between two points of the stroke (they are 5 apart).
+    let eraser = Aabb::new(Vector2::new(501.0, 290.0), Vector2::new(503.0, 310.0));
+    let viewport = Aabb::new(Vector2::new(-1e4, -1e4), Vector2::new(1e4, 1e4));
+    let (modified, _) = engine.store.split_colliding_strokes(eraser, viewport);
+    assert_eq!(modified.len(), 2);
+    // The stroke ends where its edge would touch the eraser.
+    assert_extents(
+        &engine,
+        &[(100.0, 501.0 - half_width), (503.0 + half_width, 900.0)],
+    );
+    // The pieces are at the place of the original in the stacking order.
+    assert_eq!(engine.store.stroke_keys_as_rendered().len(), 2);
+}

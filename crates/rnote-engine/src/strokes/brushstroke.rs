@@ -85,12 +85,24 @@ impl BrushStroke {
     /// Returns `None` when the stroke is not touched, else the pieces that remain (none, when all of it is cut away).
     pub(crate) fn slice(&self, a: Vector2, b: Vector2, radius: f64) -> Option<Vec<Self>> {
         use rnote_compose::penpath::slice::slice_path;
+        self.slice_with(|path| slice_path(path, a, b, radius))
+    }
 
-        let paths = slice_path(&self.path, a, b, radius)?;
+    /// Cuts away the part of the stroke that is under the box, taking the width of the stroke into account.
+    ///
+    /// Returns the same as [Self::slice].
+    pub(crate) fn slice_with_box(&self, bounds: Aabb) -> Option<Vec<Self>> {
+        use rnote_compose::penpath::slice::slice_path_with_box;
+        let margin = self.style.stroke_width() * 0.5;
+        self.slice_with(|path| slice_path_with_box(path, bounds.mins, bounds.maxs, margin))
+    }
+
+    fn slice_with(&self, cut: impl Fn(&PenPath) -> Option<Vec<PenPath>>) -> Option<Vec<Self>> {
+        let paths = cut(&self.path)?;
         // The raw input is cut the same way. It is kept when that gives a piece for every piece of the path.
         let raw_pieces: Option<Vec<RawInput>> = self.raw_input.as_ref().and_then(|raw| {
             let raw_path = PenPath::try_from_elements(raw.elements.iter().copied())?;
-            let pieces = match slice_path(&raw_path, a, b, radius) {
+            let pieces = match cut(&raw_path) {
                 Some(pieces) => pieces,
                 None => vec![raw_path],
             };

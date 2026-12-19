@@ -22,6 +22,17 @@ fn distance_to_segment(p: Vector2, a: Vector2, b: Vector2) -> f64 {
     (a + ab * t - p).length()
 }
 
+/// The area that is cut away.
+struct Region<'a> {
+    /// The signed distance to the edge of the area: negative inside. Must be convex.
+    signed_dist: &'a dyn Fn(Vector2) -> f64,
+    /// A box that contains the area.
+    lo: Vector2,
+    hi: Vector2,
+    /// The distance between the positions at which curves are tested.
+    step: f64,
+}
+
 /// The position on a segment that starts at `start`, at the parameter `t`.
 fn position(start: Vector2, segment: &Segment, t: f64) -> Vector2 {
     match segment {
@@ -89,15 +100,13 @@ fn part(start: &Element, segment: &Segment, t0: f64, t1: f64) -> (Element, Segme
 fn crossing(
     start: Vector2,
     segment: &Segment,
-    a: Vector2,
-    b: Vector2,
-    radius: f64,
+    region: &Region,
     mut outside: f64,
     mut inside: f64,
 ) -> f64 {
     for _ in 0..48 {
         let mid = (outside + inside) * 0.5;
-        if distance_to_segment(position(start, segment, mid), a, b) < radius {
+        if (region.signed_dist)(position(start, segment, mid)) < 0.0 {
             inside = mid;
         } else {
             outside = mid;
@@ -107,24 +116,15 @@ fn crossing(
 }
 
 /// The parameter ranges of a segment that are inside the capsule, in ascending order.
-fn inside_ranges(
-    start: Vector2,
-    segment: &Segment,
-    a: Vector2,
-    b: Vector2,
-    radius: f64,
-) -> Vec<(f64, f64)> {
-    let dist = |t: f64| distance_to_segment(position(start, segment, t), a, b);
+fn inside_ranges(start: Vector2, segment: &Segment, region: &Region) -> Vec<(f64, f64)> {
+    let dist = |t: f64| (region.signed_dist)(position(start, segment, t));
     let control_points: &[Vector2] = match segment {
         Segment::LineTo { end } => &[start, end.pos],
         Segment::QuadBezTo { cp, end } => &[start, *cp, end.pos],
         Segment::CubBezTo { cp1, cp2, end } => &[start, *cp1, *cp2, end.pos],
     };
     // The curve is inside the hull of its control points: when all of them are on one far side, it is not touched.
-    let (lo, hi) = (
-        a.min(b) - Vector2::splat(radius),
-        a.max(b) + Vector2::splat(radius),
-    );
+    let (lo, hi) = (region.lo, region.hi);
     if control_points.iter().all(|p| p.x < lo.x)
         || control_points.iter().all(|p| p.x > hi.x)
         || control_points.iter().all(|p| p.y < lo.y)
@@ -152,9 +152,7 @@ fn inside_ranges(
             .windows(2)
             .map(|p| (p[1] - p[0]).length())
             .sum();
-        let n = (hull_len / (radius * 0.5).max(1e-6))
-            .ceil()
-            .clamp(4.0, 4096.0) as usize;
+        let n = (hull_len / region.step.max(1e-6)).ceil().clamp(4.0, 4096.0) as usize;
         (0..=n).map(|i| i as f64 / n as f64).collect()
     };
 
@@ -162,14 +160,14 @@ fn inside_ranges(
     let mut range_start: Option<f64> = None;
     let mut prev: Option<(f64, bool)> = None;
     for &t in &samples {
-        let inside = dist(t) < radius;
+        let inside = dist(t) < 0.0;
         match (prev, inside) {
             (None, true) => range_start = Some(t),
             (Some((prev_t, false)), true) => {
-                range_start = Some(crossing(start, segment, a, b, radius, prev_t, t));
+                range_start = Some(crossing(start, segment, region, prev_t, t));
             }
             (Some((prev_t, true)), false) => {
-                let end = crossing(start, segment, a, b, radius, t, prev_t);
+                let end = crossing(start, segment, region, t, prev_t);
                 if let Some(start) = range_start.take() {
                     ranges.push((start, end));
                 }
@@ -192,13 +190,62 @@ pub fn slice_path(path: &PenPath, a: Vector2, b: Vector2, radius: f64) -> Option
     if !(radius.is_finite() && radius > 0.0 && a.is_finite() && b.is_finite()) {
         return None;
     }
+    slice_path_region(
+        path,
+        &Region {
+            signed_dist: &|p| distance_to_segment(p, a, b) - radius,
+            lo: a.min(b) - Vector2::splat(radius),
+            hi: a.max(b) + Vector2::splat(radius),
+            step: radius * 0.5,
+        },
+    )
+}
+
+/// Cuts away the part of the path that is nearer than `margin` to the box from `mins` to `maxs`
+/// (a rectangle with rounded corners when the margin is not zero).
+///
+/// Returns the same as [slice_path].
+pub fn slice_path_with_box(
+    path: &PenPath,
+    mins: Vector2,
+    maxs: Vector2,
+    margin: f64,
+) -> Option<Vec<PenPath>> {
+    if !(mins.is_finite() && maxs.is_finite() && margin.is_finite() && margin >= 0.0)
+        || mins.x > maxs.x
+        || mins.y > maxs.y
+    {
+        return None;
+    }
+    let size = maxs - mins;
+    let step = (size.x.min(size.y) * 0.5 + margin) * 0.5;
+    if step <= 0.0 {
+        return None;
+    }
+    let (center, half) = ((mins + maxs) * 0.5, size * 0.5);
+    slice_path_region(
+        path,
+        &Region {
+            signed_dist: &|p| {
+                // The signed distance to a box.
+                let d = (p - center).abs() - half;
+                d.max(Vector2::ZERO).length() + d.x.max(d.y).min(0.0) - margin
+            },
+            lo: mins - Vector2::splat(margin),
+            hi: maxs + Vector2::splat(margin),
+            step,
+        },
+    )
+}
+
+fn slice_path_region(path: &PenPath, region: &Region) -> Option<Vec<PenPath>> {
     let mut touched = false;
     let mut pieces: Vec<PenPath> = vec![];
     let mut current: Option<PenPath> = None;
     let mut start = path.start;
 
     for segment in &path.segments {
-        let inside = inside_ranges(start.pos, segment, a, b, radius);
+        let inside = inside_ranges(start.pos, segment, region);
         if inside.is_empty() {
             current
                 .get_or_insert_with(|| PenPath::new(start))
@@ -237,7 +284,7 @@ pub fn slice_path(path: &PenPath, a: Vector2, b: Vector2, radius: f64) -> Option
     pieces.retain(|p| !p.segments.is_empty());
 
     // A path without segments is a single point.
-    if path.segments.is_empty() && distance_to_segment(path.start.pos, a, b) < radius {
+    if path.segments.is_empty() && (region.signed_dist)(path.start.pos) < 0.0 {
         touched = true;
     }
     touched.then_some(pieces)
@@ -432,6 +479,33 @@ mod tests {
             .map(|k| (position(start.pos, &quad, k as f64 / 2000.0) - p).length())
             .fold(f64::INFINITY, f64::min);
         assert!(nearest < 0.05, "{nearest}");
+    }
+
+    #[test]
+    fn a_box_cuts_at_its_edges_and_its_margin() {
+        let path = line_path(&[(0.0, 0.0), (100.0, 0.0)]);
+        let (mins, maxs) = (Vector2::new(40.0, -5.0), Vector2::new(60.0, 5.0));
+        let pieces = slice_path_with_box(&path, mins, maxs, 0.0).unwrap();
+        assert_eq!(pieces.len(), 2);
+        assert_pos(anchors(&pieces[0])[1], 40.0, 0.0);
+        assert_pos(anchors(&pieces[1])[0], 60.0, 0.0);
+        let pieces = slice_path_with_box(&path, mins, maxs, 3.0).unwrap();
+        assert_pos(anchors(&pieces[0])[1], 37.0, 0.0);
+        assert_pos(anchors(&pieces[1])[0], 63.0, 0.0);
+        // The corners of the margin are round: a line passing the corner diagonally at a distance of 4 is not cut.
+        let d = 4.0 / std::f64::consts::SQRT_2;
+        let diagonal = line_path(&[
+            (60.0 + d - 50.0, 5.0 + d + 50.0),
+            (60.0 + d + 50.0, 5.0 + d - 50.0),
+        ]);
+        assert!(slice_path_with_box(&diagonal, mins, maxs, 3.0).is_none());
+        assert!(slice_path_with_box(&diagonal, mins, maxs, 5.0).is_some());
+        // Not touched, and invalid boxes.
+        assert!(
+            slice_path_with_box(&path, Vector2::new(40.0, 6.0), Vector2::new(60.0, 9.0), 0.0)
+                .is_none()
+        );
+        assert!(slice_path_with_box(&path, maxs, mins, 0.0).is_none());
     }
 
     #[test]

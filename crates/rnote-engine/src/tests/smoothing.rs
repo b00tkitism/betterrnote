@@ -156,6 +156,12 @@ fn eraser_split_keeps_raw_input_slices() {
         let raw = stroke
             .raw_input()
             .expect("split strokes keep their raw input");
-        assert_eq!(raw.elements.len(), stroke.n_path_elements());
+        // Each piece has the part of the raw input outside of the eraser.
+        assert!(raw.elements.len() >= 2);
+        assert!(
+            raw.elements
+                .iter()
+                .all(|e| e.pos.x <= 295.5 || e.pos.x >= 304.5)
+        );
     }
 }

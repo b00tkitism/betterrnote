@@ -64,7 +64,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | STR-005 | Post-drawing smoothing change | TESTED | **new**: `Engine::change_selection_smoothness` (undoable, slider drags coalesce into one history entry), selector popover with a smoothness slider | — | P1 | Changing smoothness on selection regenerates path from raw input |
 | STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
 | STR-007 | Tapering, caps, joins | PARTIAL | `LineCap::{Straight, Rounded}` | taper start/end | P2 | |
-| STR-008 | Stroke splitting at exact intersection | TESTED | `slice_path` splits line, quadratic and cubic segments at the exact crossing (used by the slice tool, SLC-001). The eraser's split mode still removes whole segments | use the exact cut in the eraser's split mode | P1 | |
+| STR-008 | Stroke splitting at exact intersection | TESTED | `slice_path` splits line, quadratic and cubic segments at the exact crossing (used by the slice tool, SLC-001). The eraser's split mode still removes whole segments | — | P1 | |
 | STR-009 | Stroke grouping | NOT_STARTED | — | group component | P2 | |
 
 ## 4. Input (stylus/touch)
@@ -137,7 +137,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | NUD-001 | Nudge tool (vector deformation) | TESTED | Pull and push, from the reference formulas (`rnote_compose::penpath::nudge`, `pens/tools/nudge.rs`). **Pull**: grab within 10 px, Gaussian falloff along the stroke with σ = (size/2)/0.3, ends pinned, steeper when an end is grabbed. **Push**: start next to strokes; the first stroke inside the tool circle is moved to its edge, in steps of half the radius. Size 4–400 px on the Tools page. Undoable; raw input follows. 8 + 11 tests; not tried by hand | 15 px tolerance for touch (the pen event carries no input type); brush strokes only | P1 | Radius, strength, falloff; modifies geometry; undoable |
 | SLC-001 | Slice tool (exact path split) | TESTED | Slice tool on the Tools page (`rnote_compose::penpath::slice`, `pens/tools/slice.rs`, `StrokeStore::slice_strokes`), modelled on the reference: each pen movement sweeps a capsule (radius = size/2) and crossed strokes are replaced by the remaining pieces, cut exactly where they enter and leave it (lines and Béziers). Pieces keep style, layer, stacking order, interpolated pressure and their part of the raw input. One cut is one undo step. Size 1–200 px. 7 + 10 tests; not tried by hand | the reference's cut-point highlights (fade after 0.3 s); shapes and text are not cut | P1 | Split at intersection, properties preserved |
 | ERS-001 | Whole-stroke eraser | IMPLEMENTED (upstream) | `EraserStyle::TrashCollidingStrokes` | — | P0 | |
-| ERS-002 | Partial eraser | PARTIAL | `SplitCollidingStrokes` at segment granularity | exact geometry | P1 | |
+| ERS-002 | Partial eraser | TESTED | split mode cuts brush strokes exactly at the edge of the eraser (`slice_path_with_box`, stroke width taken into account); pieces keep raw input and stacking order. 2 tests | — | P1 | |
 | MSK-001 | Soft/hard masking eraser (non-destructive) | NOT_STARTED | — | mask component | P2 | |
 
 ## 10. Layers
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 126 (36 compose, 90 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 128 (37 compose, 91 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -248,7 +248,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 2 | 0 | 40 % |
 | Transformations | 7 | 4 | 0 | 57 % |
-| Nudge/Slice/Eraser/Masks | 5 | 3 | 1 | 60 % |
+| Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 3 | 1 | 38 % |
 | Measurement | 2 | 0 | 1 | 0 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **60** | **30** | **48 %** |
+| **All** | **124** | **61** | **29** | **49 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

@@ -1,5 +1,5 @@
 // Imports
-use super::chrono_comp::StrokeLayer;
+use super::chrono_comp::ChronoComponent;
 use super::{StrokeKey, StrokeStore};
 use crate::WidgetFlags;
 use crate::strokes::Stroke;
@@ -207,7 +207,7 @@ impl StrokeStore {
                     return vec![];
                 };
 
-                let Some(chrono_comp) = self.chrono_components.get(key) else {
+                let Some(chrono_comp) = self.chrono_components.get(key).map(|c| **c) else {
                     return vec![];
                 };
 
@@ -217,44 +217,20 @@ impl StrokeStore {
 
                 match stroke {
                     Stroke::BrushStroke(brushstroke) => {
-                        if eraser_bounds.intersects(&stroke_bounds) {
-                            let mut split = Vec::new();
-
-                            let mut hits = brushstroke
-                                .path
-                                .hittest(&eraser_bounds, brushstroke.style.stroke_width() * 0.5)
-                                .into_iter();
-
-                            if let Some(first_hit) = hits.next() {
-                                // Ranges of path element indices to split off.
-                                // Path element 0 is the start, element `i` is the end of segment `i - 1`.
-                                // A split starting after segment `prev` begins at the end of that segment,
-                                // ranges with less than two elements are skipped.
-                                let n_elements = brushstroke.n_path_elements();
-                                let mut prev = first_hit;
-                                for hit in hits {
-                                    split.push(prev + 1..hit + 1);
-                                    prev = hit;
-                                }
-                                // Catch the last
-                                split.push(prev + 1..n_elements);
-
-                                for range in split {
-                                    if let Some(sub) = brushstroke.sub_stroke(range) {
-                                        new_strokes
-                                            .push((Stroke::BrushStroke(sub), chrono_comp.layer));
-                                    }
-                                }
-
-                                // Modify the original stroke at the end.
-                                // We keep the start, so we only need at least one segment
-                                match brushstroke.sub_stroke(0..first_hit + 1) {
-                                    Some(first) => *brushstroke = first,
-                                    None => trash_current_stroke = true,
-                                }
-
-                                modified_keys.push(key);
+                        if eraser_bounds.intersects(&stroke_bounds)
+                            && let Some(pieces) = brushstroke.slice_with_box(eraser_bounds)
+                        {
+                            // The stroke is cut exactly at the edge of the eraser.
+                            let mut pieces = pieces.into_iter();
+                            match pieces.next() {
+                                // The first piece takes the place of the stroke.
+                                Some(first) => *brushstroke = first,
+                                None => trash_current_stroke = true,
                             }
+                            new_strokes.extend(
+                                pieces.map(|piece| (Stroke::BrushStroke(piece), chrono_comp)),
+                            );
+                            modified_keys.push(key);
                         }
                     }
                     Stroke::ShapeStroke(_) => {
@@ -279,12 +255,21 @@ impl StrokeStore {
 
                 new_strokes
             })
-            .collect::<Vec<(Stroke, StrokeLayer)>>();
+            .collect::<Vec<(Stroke, ChronoComponent)>>();
 
         modified_keys.append(
             &mut new_strokes
                 .into_iter()
-                .map(|(new_stroke, layer)| self.insert_stroke(new_stroke, Some(layer)))
+                .map(|(new_stroke, chrono_comp)| {
+                    let new_key = self.insert_stroke(new_stroke, Some(chrono_comp.layer));
+                    // Same place in the stacking order as the stroke it was cut from.
+                    if let Some(new_chrono) =
+                        Arc::make_mut(&mut self.chrono_components).get_mut(new_key)
+                    {
+                        *new_chrono = Arc::new(chrono_comp);
+                    }
+                    new_key
+                })
                 .collect(),
         );
 
