@@ -162,6 +162,11 @@ impl RnAppWindow {
         self.property::<bool>("canvas-rotation-snap")
     }
 
+    /// Whether the tool wheel is shown.
+    pub(crate) fn tool_wheel(&self) -> bool {
+        self.property::<bool>("tool-wheel")
+    }
+
     #[allow(unused)]
     pub(crate) fn block_pinch_zoom(&self) -> bool {
         self.property::<bool>("block-pinch-zoom")
@@ -829,6 +834,7 @@ impl RnAppWindow {
             .refresh_ui(self);
         self.overlays().penssidebar().tools_page().refresh_ui(self);
         self.sidebar().settings_panel().refresh_ui(self);
+        self.overlays().refresh_toolwheel(self);
 
         if let Some(canvas) = canvas {
             self.refresh_titles(&canvas);

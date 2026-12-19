@@ -27,6 +27,7 @@ pub(crate) struct RnAppWindow {
     pub(crate) autosave_interval_secs: Cell<u32>,
     pub(crate) righthanded: Cell<bool>,
     pub(crate) block_pinch_zoom: Cell<bool>,
+    pub(crate) tool_wheel: Cell<bool>,
     pub(crate) canvas_rotation: Cell<bool>,
     pub(crate) canvas_rotation_snap: Cell<bool>,
     pub(crate) respect_borders: Cell<bool>,
@@ -72,6 +73,7 @@ impl Default for RnAppWindow {
             autosave_interval_secs: Cell::new(super::RnAppWindow::AUTOSAVE_INTERVAL_DEFAULT),
             righthanded: Cell::new(true),
             block_pinch_zoom: Cell::new(false),
+            tool_wheel: Cell::new(true),
             canvas_rotation: Cell::new(true),
             canvas_rotation_snap: Cell::new(true),
             respect_borders: Cell::new(false),
@@ -190,6 +192,9 @@ impl ObjectImpl for RnAppWindow {
                 glib::ParamSpecBoolean::builder("block-pinch-zoom")
                     .default_value(false)
                     .build(),
+                glib::ParamSpecBoolean::builder("tool-wheel")
+                    .default_value(true)
+                    .build(),
                 glib::ParamSpecBoolean::builder("canvas-rotation")
                     .default_value(true)
                     .build(),
@@ -235,6 +240,7 @@ impl ObjectImpl for RnAppWindow {
             "autosave-interval-secs" => self.autosave_interval_secs.get().to_value(),
             "righthanded" => self.righthanded.get().to_value(),
             "block-pinch-zoom" => self.block_pinch_zoom.get().to_value(),
+            "tool-wheel" => self.tool_wheel.get().to_value(),
             "canvas-rotation" => self.canvas_rotation.get().to_value(),
             "canvas-rotation-snap" => self.canvas_rotation_snap.get().to_value(),
             "respect-borders" => self.respect_borders.get().to_value(),
@@ -324,6 +330,10 @@ impl ObjectImpl for RnAppWindow {
                 self.righthanded.replace(righthanded);
 
                 self.handle_righthanded_property(righthanded);
+            }
+            "tool-wheel" => {
+                let tool_wheel: bool = value.get().expect("The value needs to be of type `bool`");
+                self.tool_wheel.replace(tool_wheel);
             }
             "block-pinch-zoom" => {
                 let block_pinch_zoom: bool =

@@ -964,6 +964,11 @@ impl RnCanvas {
         self.imp().engine.borrow()
     }
 
+    /// Immutable borrow of the engine, if it is not in use for a change right now.
+    pub(crate) fn engine_try_ref(&self) -> Option<Ref<'_, Engine>> {
+        self.imp().engine.try_borrow().ok()
+    }
+
     /// Mutable borrow of the engine.
     pub(crate) fn engine_mut(&self) -> RefMut<'_, Engine> {
         self.imp().engine.borrow_mut()

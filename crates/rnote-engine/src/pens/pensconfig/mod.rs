@@ -4,6 +4,7 @@ pub mod eraserconfig;
 pub mod selectorconfig;
 pub mod shaperconfig;
 pub mod toolsconfig;
+pub mod toolslots;
 pub mod typewriterconfig;
 
 // Re-exports
@@ -12,6 +13,7 @@ pub use eraserconfig::EraserConfig;
 pub use selectorconfig::SelectorConfig;
 pub use shaperconfig::ShaperConfig;
 pub use toolsconfig::ToolsConfig;
+pub use toolslots::{ToolSlot, ToolSlotKind, ToolSlots};
 pub use typewriterconfig::TypewriterConfig;
 
 // Imports

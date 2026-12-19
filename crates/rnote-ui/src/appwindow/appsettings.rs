@@ -58,6 +58,12 @@ impl RnAppWindow {
             .get_no_changes()
             .build();
 
+        // tool wheel
+        app_settings
+            .bind("tool-wheel", self, "tool-wheel")
+            .get_no_changes()
+            .build();
+
         // canvas rotation
         app_settings
             .bind("canvas-rotation", self, "canvas-rotation")

@@ -164,3 +164,26 @@ Found in the Core DLL (strings only; no function was analysed):
 
 What we took from it: erasing as strokes that mask their layer, hard and soft, with an opacity, and a command that
 removes all masks. Ours are ordinary brush strokes with a flag, so any brush can mask.
+
+## UI-001: tool wheel and tool slots
+
+Names only; no code or assets were taken.
+
+- App DLL: `ToolWheelData` / `DefaultToolWheelData`, `ToolBarData` (the wheel can be swapped for a bar),
+  `ToolWheelMode`, `ToolWheelChecked`, `ToolSlotState`, `ShowToolWheelAtStylus`, `ConfigureActiveTool`,
+  `ActiveToolType`, `toolWheelBounds`.
+- Core DLL: `shortcutActivateToolslot1` … `8` (eight slots), `setActiveSlot`, `RotateWheelToActiveTool`,
+  `ToolSlotEditImpl`, `ToolSlotAction`, `ToggleColorWheel`, and the message "no slot state for temporary tool %s"
+  (a temporary tool, such as one held with a key, has no slot of its own).
+
+What follows from this, and what Rnote does:
+
+- The wheel is a view of eight slots. Each slot keeps its own tool with its own settings → `ToolSlots` /
+  `ToolSlot` in `pens/pensconfig/toolslots.rs`, `Engine::activate_tool_slot`.
+- Picking the active slot again configures the tool → clicking the active slot opens the settings of the pen.
+- The wheel can be called to the stylus → `win.tool-wheel-here` shows it around the pointer.
+- Shortcuts for the slots → Alt+1 … Alt+8.
+- A temporary tool has no slot state → the pen style override is not stored in a slot.
+
+Not done: rotating the wheel to the active tool, the bar form, choosing a tool for a slot from a list in the
+wheel itself (a slot takes whatever tool is picked while it is active), the colour wheel in the centre.

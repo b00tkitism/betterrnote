@@ -21,6 +21,15 @@
         </section>
         <section>
           <item>
+            <attribute name="label" translatable="yes">Tool _Wheel</attribute>
+            <attribute name="toggle" />
+            <attribute name="action">win.tool-wheel</attribute>
+          </item>
+          <item>
+            <attribute name="label" translatable="yes">Reset Tool Wheel</attribute>
+            <attribute name="action">win.tool-slots-reset</attribute>
+          </item>
+          <item>
             <attribute name="label" translatable="yes">Clear All _Masks</attribute>
             <attribute name="action">win.clear-masks</attribute>
           </item>

@@ -137,6 +137,10 @@
       <default>true</default>
       <summary>Whether the user is righthanded (or lefthanded)</summary>
     </key>
+    <key name="tool-wheel" type="b">
+      <default>true</default>
+      <summary>show the tool wheel on the canvas</summary>
+    </key>
     <key name="block-pinch-zoom" type="b">
       <default>false</default>
       <summary>block pinch to zoom</summary>

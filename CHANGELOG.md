@@ -34,6 +34,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Undo steps**: the number of steps that can be undone is a setting (10–1000).
 - **DXF export**: the outlines of the drawing as a DXF file for CAD programs, in millimetres and with the layers of the document (export dialog and command line).
 - **Masks**: with Mask on, the brush hides ink instead of adding it, without deleting anything; Clear All Masks brings everything back.
+- **Tool wheel**: a round overlay with eight tool slots around the current colour. Each slot remembers its tool with all its settings (kind of brush, width, colour, shape, eraser, …). Alt+1 … Alt+8 switch slots, Ctrl+Shift+Space shows the wheel at the pointer, clicking the active slot opens its settings. The canvas menu hides the wheel or resets the slots.
 - **Flip the selection** horizontally or vertically (Ctrl+Shift+H, Ctrl+Alt+H, or the arrange button on the selector page). Text moves to its mirrored place but stays readable.
 - **Zoom to fit** the whole drawing (Ctrl+9) or the selection (Ctrl+8), from the canvas menu. Works with a rotated canvas.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).

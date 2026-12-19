@@ -18,4 +18,5 @@ mod slice;
 mod smoothing;
 mod snapping;
 mod stamp_brush;
+mod tool_slots;
 mod z_order;

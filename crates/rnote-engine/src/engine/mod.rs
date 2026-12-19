@@ -559,6 +559,69 @@ impl Engine {
             .change_style(new_style, &mut engine_view_mut!(self))
     }
 
+    /// Switches to the tool of another slot.
+    ///
+    /// The current tool is put away into the slot that was active as it is now, with all its settings, and the
+    /// tool of the other slot is taken out as it was left.
+    pub fn activate_tool_slot(&mut self, index: usize) -> WidgetFlags {
+        use crate::pens::pensconfig::{ToolSlot, ToolSlots};
+
+        if index >= ToolSlots::COUNT {
+            return WidgetFlags::default();
+        }
+        let current_style = self.penholder.current_pen_style(&engine_view!(self));
+        let new_style = {
+            let mut config = self.config.write();
+            config.tool_slots.sanitize();
+            let active = config.tool_slots.active;
+            config.tool_slots.slots[active] = ToolSlot::capture(&config.pens_config, current_style);
+            let slot = config.tool_slots.slots[index].clone();
+            slot.apply(&mut config.pens_config);
+            config.tool_slots.active = index;
+            slot.pen_style
+        };
+        let mut widget_flags = self.change_pen_style(new_style);
+        widget_flags |= self.change_pen_style_override(None);
+        // The settings of the pen changed under it.
+        widget_flags |= self.reinstall_pen_current_style();
+        widget_flags.refresh_ui = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
+    /// The tool slots as they are now: the active one holds the current tool with its current settings.
+    pub fn tool_slots(&self) -> crate::pens::pensconfig::ToolSlots {
+        use crate::pens::pensconfig::ToolSlot;
+
+        let current_style = self.penholder.current_pen_style(&engine_view!(self));
+        let config = self.config.read();
+        let mut slots = config.tool_slots.clone();
+        slots.sanitize();
+        let active = slots.active;
+        slots.slots[active] = ToolSlot::capture(&config.pens_config, current_style);
+        slots
+    }
+
+    /// Puts the tools the slots started with back into them, and switches to the first.
+    pub fn reset_tool_slots(&mut self) -> WidgetFlags {
+        use crate::pens::pensconfig::ToolSlots;
+
+        {
+            let mut config = self.config.write();
+            config.tool_slots = ToolSlots::default();
+            // The first slot is taken out below. What is put away before that must be its default too.
+            let first = config.tool_slots.slots[0].clone();
+            first.apply(&mut config.pens_config);
+        }
+        let first_style = self.config.read().tool_slots.slots[0].pen_style;
+        let mut widget_flags = self.change_pen_style(first_style);
+        widget_flags |= self.change_pen_style_override(None);
+        widget_flags |= self.reinstall_pen_current_style();
+        widget_flags.refresh_ui = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
     /// Change the pen style (temporary) override.
     pub fn change_pen_style_override(
         &mut self,

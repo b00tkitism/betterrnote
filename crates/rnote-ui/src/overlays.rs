@@ -20,6 +20,10 @@ mod imp {
     pub(crate) struct RnOverlays {
         pub(crate) progresspulses_active: Cell<usize>,
         pub(crate) progresspulse_id: RefCell<Option<glib::SourceId>>,
+        /// The tool wheel. It is made when the overlays are set up.
+        pub(crate) toolwheel: RefCell<Option<crate::toolwheel::ToolWheel>>,
+        /// Where the pointer last was over the overlays.
+        pub(crate) pointer_pos: std::rc::Rc<Cell<Option<(f64, f64)>>>,
 
         #[template_child]
         pub(crate) toolbar_overlay: TemplateChild<Overlay>,
@@ -150,6 +154,101 @@ impl RnOverlays {
 
         self.setup_colorpicker(appwindow);
         self.setup_tabview(appwindow);
+        self.setup_toolwheel(appwindow);
+    }
+
+    /// The tool wheel.
+    pub(crate) fn toolwheel(&self) -> Option<crate::toolwheel::ToolWheel> {
+        self.imp().toolwheel.borrow().clone()
+    }
+
+    fn setup_toolwheel(&self, appwindow: &RnAppWindow) {
+        let imp = self.imp();
+        let toolwheel = crate::toolwheel::ToolWheel::new();
+        imp.toolbar_overlay.add_overlay(toolwheel.widget());
+        toolwheel.init(appwindow);
+        toolwheel.dock(appwindow.righthanded());
+        toolwheel.set_docked_visible(appwindow.tool_wheel());
+        imp.toolwheel.replace(Some(toolwheel));
+
+        // Shown or hidden with the setting, and on the side away from the sidebar.
+        appwindow.connect_notify_local(
+            Some("tool-wheel"),
+            clone!(
+                #[weak(rename_to=overlays)]
+                self,
+                move |appwindow, _| {
+                    if let Some(toolwheel) = overlays.toolwheel() {
+                        toolwheel.set_docked_visible(appwindow.tool_wheel());
+                    }
+                }
+            ),
+        );
+        appwindow.connect_notify_local(
+            Some("righthanded"),
+            clone!(
+                #[weak(rename_to=overlays)]
+                self,
+                move |appwindow, _| {
+                    if let Some(toolwheel) = overlays.toolwheel() {
+                        toolwheel.dock(appwindow.righthanded());
+                    }
+                }
+            ),
+        );
+
+        // The colour in its centre follows the colour picker.
+        imp.colorpicker.connect_notify_local(
+            Some("stroke-color"),
+            clone!(
+                #[weak(rename_to=overlays)]
+                self,
+                #[weak]
+                appwindow,
+                move |_, _| overlays.refresh_toolwheel(&appwindow)
+            ),
+        );
+
+        // Where the pointer is, to show the wheel there when asked to.
+        let motion = gtk4::EventControllerMotion::builder()
+            .propagation_phase(gtk4::PropagationPhase::Capture)
+            .build();
+        motion.connect_motion(clone!(
+            #[strong(rename_to=pointer_pos)]
+            imp.pointer_pos,
+            move |_, x, y| pointer_pos.set(Some((x, y)))
+        ));
+        imp.toolbar_overlay.add_controller(motion);
+    }
+
+    /// Shows the tool slots of the current tab in the tool wheel.
+    pub(crate) fn refresh_toolwheel(&self, appwindow: &RnAppWindow) {
+        let (Some(toolwheel), Some(canvas)) = (self.toolwheel(), appwindow.active_tab_canvas())
+        else {
+            return;
+        };
+        // Skipped while the engine is in use for a change: the next refresh shows the state.
+        let Some(slots) = canvas.engine_try_ref().map(|engine| engine.tool_slots()) else {
+            return;
+        };
+        toolwheel.refresh(&slots);
+    }
+
+    /// Shows the tool wheel where the pointer is, or puts it back when it is there already.
+    pub(crate) fn toggle_toolwheel_at_pointer(&self, appwindow: &RnAppWindow) {
+        let Some(toolwheel) = self.toolwheel() else {
+            return;
+        };
+        if toolwheel.is_floating() {
+            toolwheel.set_floating(None, appwindow);
+        } else {
+            let imp = self.imp();
+            let pos = imp.pointer_pos.get().unwrap_or((
+                f64::from(imp.toolbar_overlay.width()) * 0.5,
+                f64::from(imp.toolbar_overlay.height()) * 0.5,
+            ));
+            toolwheel.set_floating(Some(pos), appwindow);
+        }
     }
 
     fn setup_colorpicker(&self, appwindow: &RnAppWindow) {

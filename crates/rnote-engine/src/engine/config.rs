@@ -1,6 +1,7 @@
 // Imports
 use super::{ExportPrefs, ImportPrefs};
 use crate::pens::PensConfig;
+use crate::pens::pensconfig::ToolSlots;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
@@ -26,6 +27,9 @@ pub struct EngineConfig {
     /// How many steps can be undone.
     #[serde(rename = "history_limit")]
     pub history_limit: usize,
+    /// The tools of the tool wheel.
+    #[serde(rename = "tool_slots")]
+    pub tool_slots: ToolSlots,
     #[serde(skip)]
     pub visual_debug: bool,
 }
@@ -42,6 +46,7 @@ impl Default for EngineConfig {
             // Only has an effect when snapping is enabled.
             snap_key_points: true,
             history_limit: Self::HISTORY_LIMIT_DEFAULT,
+            tool_slots: ToolSlots::default(),
             visual_debug: false,
         }
     }
@@ -81,6 +86,8 @@ impl EngineConfigShared {
         write.snap_positions = config.snap_positions;
         write.snap_key_points = config.snap_key_points;
         write.history_limit = config.history_limit;
+        write.tool_slots = config.tool_slots;
+        write.tool_slots.sanitize();
         write.visual_debug = config.visual_debug;
     }
 }

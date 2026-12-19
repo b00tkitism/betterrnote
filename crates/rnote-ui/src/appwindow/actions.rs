@@ -219,6 +219,52 @@ impl RnAppWindow {
             ));
             self.add_action(&action);
         }
+        // The tool wheel and its slots
+        {
+            self.add_action(&gio::PropertyAction::new("tool-wheel", self, "tool-wheel"));
+
+            let action = gio::SimpleAction::new("tool-slot", Some(&i32::static_variant_type()));
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, parameter| {
+                    let Some(index) = parameter
+                        .and_then(|p| p.get::<i32>())
+                        .and_then(|i| usize::try_from(i).ok())
+                    else {
+                        return;
+                    };
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let widget_flags = canvas.engine_mut().activate_tool_slot(index);
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                }
+            ));
+            self.add_action(&action);
+
+            let action = gio::SimpleAction::new("tool-slots-reset", None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let widget_flags = canvas.engine_mut().reset_tool_slots();
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                }
+            ));
+            self.add_action(&action);
+
+            let action = gio::SimpleAction::new("tool-wheel-here", None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| appwindow.overlays().toggle_toolwheel_at_pointer(&appwindow)
+            ));
+            self.add_action(&action);
+        }
         // Masks
         {
             let action = gio::SimpleAction::new("clear-masks", None);
@@ -1554,6 +1600,16 @@ impl RnAppWindow {
         app.set_accels_for_action("win.text-bold", &["<Ctrl>b"]);
         app.set_accels_for_action("win.text-italic", &["<Ctrl>i"]);
         app.set_accels_for_action("win.text-underline", &["<Ctrl>u"]);
+        for slot in 0..8 {
+            app.set_accels_for_action(
+                &format!("win.tool-slot({slot})"),
+                &[
+                    &format!("<Alt>{}", slot + 1),
+                    &format!("<Alt>KP_{}", slot + 1),
+                ],
+            );
+        }
+        app.set_accels_for_action("win.tool-wheel-here", &["<Ctrl><Shift>space"]);
         app.set_accels_for_action("win.pen-style::brush", &["<Ctrl>1", "<Ctrl>KP_1"]);
         app.set_accels_for_action("win.pen-style::shaper", &["<Ctrl>2", "<Ctrl>KP_2"]);
         app.set_accels_for_action("win.pen-style::typewriter", &["<Ctrl>3", "<Ctrl>KP_3"]);
