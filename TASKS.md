@@ -31,5 +31,5 @@ The highest-priority unblocked task comes first.
 | T-025 | Saved views and configurable undo limit | CAN-010, HIS-002 | TESTED in the engine (5 tests), menu and setting not tried by hand |
 | T-026 | DXF export | IO-005 | TESTED (6 tests) and read back with ezdxf; dialog not tried by hand, not opened in a CAD program |
 | T-027 | Non-destructive masks | MSK-001, REN-009 | TESTED through the export path (10 tests); the screen path and the UI were not tried by hand. Open: editing single masks |
-| T-028 | Tool wheel with eight tool slots | UI-001 | TESTED in the engine (8 tests); the wheel was checked in a screenshot of the app window (drawn correctly, right slot highlighted), its clicks and shortcuts were not tried by hand. Open: rotation, bar form, tool list per slot |
+| T-028 | Tool wheel with eight tool slots | UI-001 | TESTED in the engine (10 tests) and the UI (4 tests); the wheel was checked in a screenshot of the app window (Concepts layout, light in both themes), its clicks, drags and the colour wheel were not tried by hand. Open: rotation, bar form, tool list per slot |
 | T-012 | User layers: model, engine operations, rendering/export, panel | LAY-001, LAY-002, LAY-004 | TESTED in the engine (14 tests); panel IMPLEMENTED, not tried by hand. Open: drag-to-reorder, thumbnails, blend modes, automatic layering mode |

@@ -589,6 +589,36 @@ impl Engine {
         widget_flags
     }
 
+    /// Changes a property of the tool in use. Returns the value it got, if the tool has that property.
+    fn change_active_tool(
+        &mut self,
+        change: impl FnOnce(&mut crate::pens::PensConfig, PenStyle) -> Option<f64>,
+    ) -> (Option<f64>, WidgetFlags) {
+        let pen_style = self.current_pen_style_w_override();
+        let value = change(&mut self.config.write().pens_config, pen_style);
+        let mut widget_flags = WidgetFlags::default();
+        if value.is_some() {
+            widget_flags |= self.reinstall_pen_current_style();
+            widget_flags.refresh_ui = true;
+        }
+        (value, widget_flags)
+    }
+
+    /// Sets the size of the tool in use.
+    pub fn set_active_tool_width(&mut self, width: f64) -> (Option<f64>, WidgetFlags) {
+        self.change_active_tool(|config, style| config.set_tool_width(style, width))
+    }
+
+    /// Sets the opacity of the colour of the tool in use.
+    pub fn set_active_tool_opacity(&mut self, opacity: f64) -> (Option<f64>, WidgetFlags) {
+        self.change_active_tool(|config, style| config.set_tool_opacity(style, opacity))
+    }
+
+    /// Sets how much the lines of the tool in use are smoothed.
+    pub fn set_active_tool_smoothness(&mut self, smoothness: f64) -> (Option<f64>, WidgetFlags) {
+        self.change_active_tool(|config, style| config.set_tool_smoothness(style, smoothness))
+    }
+
     /// The tool slots as they are now: the active one holds the current tool with its current settings.
     pub fn tool_slots(&self) -> crate::pens::pensconfig::ToolSlots {
         use crate::pens::pensconfig::ToolSlot;

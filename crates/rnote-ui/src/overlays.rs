@@ -281,12 +281,12 @@ impl RnOverlays {
                         }
                     }
 
-                    // We have a global colorpicker, so we apply it to all styles
+                    // The colour belongs to the tool in use, as in a tool slot: the other tools keep theirs.
                     appwindow
                         .engine_config()
                         .write()
                         .pens_config
-                        .set_all_stroke_colors(stroke_color);
+                        .set_tool_stroke_color(current_pen_style, stroke_color);
                 }
             ),
         );
@@ -316,12 +316,12 @@ impl RnOverlays {
                         | PenStyle::Tools => {}
                     }
 
-                    // We have a global colorpicker, so we apply it to all styles
+                    // The colour belongs to the tool in use.
                     appwindow
                         .engine_config()
                         .write()
                         .pens_config
-                        .set_all_fill_colors(fill_color);
+                        .set_tool_fill_color(stroke_style, fill_color);
                 }
             ),
         );

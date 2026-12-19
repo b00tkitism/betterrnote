@@ -174,7 +174,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | COL-001 | Colour picker + alpha | IMPLEMENTED (upstream) | `rnote-ui/src/colorpicker/` + `gtk::ColorDialog` | — | P0 | |
-| COL-002 | Colour wheel, HSV/HSL/RGB/hex panel | PARTIAL | system dialog only | integrated wheel (reference `ColorWheelElement`) | P1 | |
+| COL-002 | Colour wheel, HSV/HSL/RGB/hex panel | IMPLEMENTED | colour wheel of the tool wheel (`colorwheel.rs`): hue ring with a saturation/lightness square, RGB sliders, opacity, hex entry; the colour goes to the tool in use only, as in a tool slot (`PensConfig::set_tool_stroke_color`) | COPIC-style named marker palette (left out: a vendor palette), shown around the wheel instead of in a popover | P1 | |
 | COL-003 | Eyedropper | TESTED | colour picker tool on the Tools page (`pens/tools/colorpicker.rs`): shows a ring in the colour under the pen and makes it the stroke colour on release. Takes the colour of the topmost stroke (else the background). Reference has `ColorPickerTool` (`Input/Picker`). 1 test; not tried by hand | sampling the rendered pixel (images, blended colours); shortcut | P1 | |
 | COL-004 | Palettes (create/edit/import/export) | PARTIAL | 9 setter slots | palette model | P2 | |
 
@@ -182,7 +182,7 @@ The completion percentages at the end are counted from the rows of this table; t
 
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| UI-001 | Radial tool wheel | TESTED | `ToolSlots` (8 slots, each a tool with all its settings, saved with the settings), `Engine::activate_tool_slot`; round wheel overlay (`toolwheel.rs`) with the slots around the current colour, Alt+1…8, shown at the pointer with Ctrl+Shift+Space, hidden from the canvas menu | rotation to the active tool, bar form, tool list per slot, colour wheel in the centre; clicks not tried by hand | P1 | All slots drive real engine state |
+| UI-001 | Radial tool wheel | TESTED | `ToolSlots` (8 slots, each a tool with its own colour, size, opacity and smoothing, saved with the settings), `Engine::activate_tool_slot`; wheel drawn like the reference: wedges with each tool in its colour and its size, the wedge in use filled with its colour, hub with size (top), smoothing (left), opacity (right) changed by dragging sideways or scrolling, colour in the centre opening the colour wheel, undo/redo in the gap; hover highlight, press feedback and cursors for mouse and stylus; Alt+1…8, Ctrl+Shift+Space shows it at the pointer | rotation to the active tool, bar form, tool list per slot; clicks and drags not tried by hand | P1 | All slots drive real engine state |
 | UI-002 | Light/dark/system theme | IMPLEMENTED (upstream) | libadwaita | — | P1 | |
 | UI-003 | Configurable shortcuts | PARTIAL | fixed GTK accelerators + pen shortcuts | | P2 | |
 | UI-004 | Status indicators (zoom/rotation/layer) | PARTIAL | zoom buttons | rotation, layer | P2 | |
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 218 (50 compose, 168 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 220 (50 compose, 170 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -252,7 +252,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 4 | 3 | 50 % |
 | Measurement | 2 | 0 | 2 | 0 % |
-| Colour | 4 | 2 | 2 | 50 % |
+| Colour | 4 | 3 | 1 | 75 % |
 | Interface | 5 | 3 | 2 | 60 % |
 | Library/Text/Images | 4 | 2 | 0 | 50 % |
 | Import/Export | 6 | 5 | 0 | 83 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **74** | **35** | **60 %** |
+| **All** | **124** | **75** | **34** | **60 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

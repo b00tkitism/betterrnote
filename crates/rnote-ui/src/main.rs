@@ -15,6 +15,7 @@ pub(crate) mod canvas;
 pub(crate) mod canvasmenu;
 pub(crate) mod canvaswrapper;
 pub(crate) mod colorpicker;
+pub(crate) mod colorwheel;
 pub(crate) mod config;
 pub(crate) mod contextmenu;
 pub(crate) mod dialogs;

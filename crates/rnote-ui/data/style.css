@@ -249,14 +249,45 @@ toast {
 }
 
 .toolwheel {
-    border-radius: 9999px;
-    background-color: alpha(@window_bg_color, 0.94);
-    border: 1px solid @borders;
-    box-shadow: 0px 3px 6px @shade_color;
+    background: none;
 }
 
-.toolwheel_slot {
+/* The wheel is light in both themes, as it sits on the paper of the canvas. */
+.toolwheel image,
+.toolwheel label {
+    color: #1e1e1e;
+}
+
+.toolwheel .toolwheel_button {
+    color: #1e1e1e;
+    background-color: #fcfcfc;
+    box-shadow: 0px 1px 3px alpha(black, 0.25);
+}
+
+.toolwheel .toolwheel_button:hover {
+    background-color: #ececec;
+}
+
+.toolwheel_size {
+    font-size: 9px;
+    font-weight: bold;
+}
+
+.toolwheel_hub_label {
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.toolwheel_button {
     min-width: 0px;
     min-height: 0px;
     padding: 0px;
+}
+
+.toolwheel_anchor,
+.toolwheel_anchor > button {
+    min-width: 0px;
+    min-height: 0px;
+    padding: 0px;
+    opacity: 0;
 }

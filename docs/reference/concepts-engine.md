@@ -187,3 +187,8 @@ What follows from this, and what Rnote does:
 
 Not done: rotating the wheel to the active tool, the bar form, choosing a tool for a slot from a list in the
 wheel itself (a slot takes whatever tool is picked while it is active), the colour wheel in the centre.
+
+Hub and colour (Core strings): a slot is `Properties(tool, color, opacity, thickness, smoothness)`; there are shortcuts
+`shortcutActiveToolOpacityIncrement/Decrement` and `Toggle100Smoothing`, and a `ColorWheelElement` with modes named in
+the app DLL (`HSL`, `RGB`). Rnote's hub shows the same four properties of the tool in use, and the colour belongs to
+the tool in use only.
