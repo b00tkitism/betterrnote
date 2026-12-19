@@ -54,6 +54,8 @@ mod imp {
             self.parent_startup();
 
             self.setup_buildables();
+            #[cfg(target_os = "windows")]
+            super::popovers_without_arrows();
             obj.setup_actions();
             obj.setup_action_accels();
         }
@@ -217,5 +219,64 @@ impl RnApp {
 
     pub(crate) fn new_appwindow_init_return_tab(&self) -> adw::TabView {
         self.imp().new_appwindow_init_return_tab()
+    }
+}
+
+/// On Windows the transparent parts of a popup are not composited with what is behind it: they show black.
+///
+/// A popover with an arrow keeps a transparent strip for it along the side facing its button, which GTK sizes
+/// itself (CSS can not shrink it). So every popover is made without an arrow, when it is realized, before its
+/// first layout. This includes the popovers GTK creates inside drop-downs and menu buttons.
+#[cfg(target_os = "windows")]
+fn popovers_without_arrows() {
+    use gtk4::glib::{ffi as glib_ffi, gobject_ffi};
+
+    unsafe extern "C" fn on_realize(
+        _hint: *mut gobject_ffi::GSignalInvocationHint,
+        n_params: u32,
+        params: *const gobject_ffi::GValue,
+        _data: glib_ffi::gpointer,
+    ) -> glib_ffi::gboolean {
+        // SAFETY: GLib passes the emitting instance as the first parameter of the emission.
+        unsafe {
+            if n_params >= 1 {
+                let instance = gobject_ffi::g_value_get_object(params);
+                if !instance.is_null()
+                    && gobject_ffi::g_type_check_instance_is_a(
+                        instance as *mut gobject_ffi::GTypeInstance,
+                        gtk4::ffi::gtk_popover_get_type(),
+                    ) != glib_ffi::GFALSE
+                {
+                    gtk4::ffi::gtk_popover_set_has_arrow(
+                        instance as *mut gtk4::ffi::GtkPopover,
+                        glib_ffi::GFALSE,
+                    );
+                }
+            }
+        }
+        // Keep the hook for all later emissions.
+        glib_ffi::GTRUE
+    }
+
+    // SAFETY: "realize" is a signal of GtkWidget that allows emission hooks; the hook has no data to free.
+    unsafe {
+        // Signals are created when their class is initialized, which at startup has not happened yet.
+        // The class reference is kept for the lifetime of the app.
+        gobject_ffi::g_type_class_ref(gtk4::ffi::gtk_popover_get_type());
+        let signal_id =
+            gobject_ffi::g_signal_lookup(c"realize".as_ptr(), gtk4::ffi::gtk_widget_get_type());
+        if signal_id == 0 {
+            tracing::error!(
+                "Popovers keep their arrow: the realize signal of GtkWidget was not found"
+            );
+            return;
+        }
+        gobject_ffi::g_signal_add_emission_hook(
+            signal_id,
+            0,
+            Some(on_realize),
+            std::ptr::null_mut(),
+            None,
+        );
     }
 }

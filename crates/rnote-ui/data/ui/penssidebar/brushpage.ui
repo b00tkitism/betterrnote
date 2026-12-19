@@ -129,6 +129,16 @@
             </object>
           </child>
           <child>
+            <!-- Scrolls when the settings do not fit, instead of running off the screen -->
+            <object class="GtkScrolledWindow">
+              <property name="hscrollbar-policy">never</property>
+              <property name="propagate-natural-height">true</property>
+              <property name="max-content-height">560</property>
+              <child>
+                <object class="GtkBox">
+                  <property name="orientation">vertical</property>
+                  <property name="spacing">12</property>
+          <child>
             <object class="GtkLabel">
               <property name="label" translatable="yes">Path Modelling</property>
               <property name="halign">start</property>
@@ -364,6 +374,10 @@ High values straighten strokes.</property>
                       <property name="page-increment">10</property>
                     </object>
                   </property>
+                </object>
+              </child>
+            </object>
+          </child>
                 </object>
               </child>
             </object>

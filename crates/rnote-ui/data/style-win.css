@@ -5,13 +5,24 @@
     border: 1px solid var(--border-color);
 }
 
+/* A maximized or fullscreen window has no shadow to take back. Pulled in there, part of each frame shows black
+   (and flickers) when only the changed part of the window is redrawn. */
+window.csd.maximized,
+window.csd.fullscreen {
+    margin: 0px;
+}
+
 popover {
     margin: 0px;
     box-shadow: none;
 }
 
+/* Transparent parts of a popup show black on Windows, so popovers have no shadow, and no space is kept for it.
+   Covering that space with negative margins instead made popups flicker as they open.
+   Popovers are also made without an arrow, see `popovers_without_arrows()`. */
 popover contents {
-    margin: -21px -23px -25px -23px;
+    margin: 0px;
+    box-shadow: none;
     border-radius: 0;
     border: 1px solid var(--border-color);
 }
