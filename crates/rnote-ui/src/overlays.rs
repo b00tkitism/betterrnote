@@ -170,6 +170,7 @@ impl RnOverlays {
         toolwheel.dock(appwindow.righthanded());
         toolwheel.set_docked_visible(appwindow.tool_wheel());
         imp.toolwheel.replace(Some(toolwheel));
+        self.update_sidebar_clearance();
 
         // Shown or hidden with the setting, and on the side away from the sidebar.
         appwindow.connect_notify_local(
@@ -181,6 +182,7 @@ impl RnOverlays {
                     if let Some(toolwheel) = overlays.toolwheel() {
                         toolwheel.set_docked_visible(appwindow.tool_wheel());
                     }
+                    overlays.update_sidebar_clearance();
                 }
             ),
         );
@@ -219,6 +221,22 @@ impl RnOverlays {
             move |_, x, y| pointer_pos.set(Some((x, y)))
         ));
         imp.toolbar_overlay.add_controller(motion);
+    }
+
+    /// The tool strip beside the canvas is on the same side as the docked wheel (both follow the handedness), so
+    /// while the wheel is in its corner the strip starts below it, and scrolls if it no longer fits.
+    fn update_sidebar_clearance(&self) {
+        /// The top margin of the strip in `overlays.ui`.
+        const SIDEBAR_MARGIN_TOP: i32 = 72;
+        const GAP: i32 = 6;
+        let docked = self
+            .toolwheel()
+            .is_some_and(|toolwheel| toolwheel.is_docked_visible());
+        self.imp().sidebar_box.set_margin_top(if docked {
+            crate::toolwheel::DOCKED_EXTENT + GAP
+        } else {
+            SIDEBAR_MARGIN_TOP
+        });
     }
 
     /// Shows the tool slots of the current tab in the tool wheel.

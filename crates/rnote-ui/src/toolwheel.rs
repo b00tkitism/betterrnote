@@ -41,6 +41,8 @@ const SLOT_ANGLE: f64 = 36.0;
 const FIRST_SLOT: f64 = 306.0;
 /// The distance to the edges of the canvas when the wheel is in its corner.
 const MARGIN: i32 = 12;
+/// How far the docked wheel reaches down from the top of the canvas.
+pub(crate) const DOCKED_EXTENT: i32 = MARGIN + SIZE as i32;
 
 /// A point at an angle (degrees clockwise from the top) and a distance from the centre.
 fn polar(angle: f64, radius: f64) -> (f64, f64) {
@@ -569,6 +571,11 @@ impl ToolWheel {
     fn update_visibility(&self) {
         self.root
             .set_visible(self.docked_visible.get() || self.floating.get());
+    }
+
+    /// Whether the wheel is shown in its corner (it may be floating at the pointer meanwhile).
+    pub(crate) fn is_docked_visible(&self) -> bool {
+        self.docked_visible.get()
     }
 
     pub(crate) fn is_floating(&self) -> bool {
