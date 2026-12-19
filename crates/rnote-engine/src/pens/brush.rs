@@ -1,6 +1,7 @@
 // Imports
 use super::PenBehaviour;
 use super::PenStyle;
+use super::pensconfig::BrushConfig;
 use super::pensconfig::brushconfig::BrushStyle;
 use crate::engine::{EngineView, EngineViewMut};
 use crate::store::StrokeKey;
@@ -14,6 +15,7 @@ use rnote_compose::Style;
 use rnote_compose::builders::buildable::{Buildable, BuilderCreator, BuilderProgress};
 use rnote_compose::builders::{
     PenPathBuilderType, PenPathCurvedBuilder, PenPathModeledBuilder, PenPathSimpleBuilder,
+    PenPathSmoothedBuilder,
 };
 use rnote_compose::eventresult::{EventPropagation, EventResult};
 use rnote_compose::penevent::{PenEvent, PenProgress};
@@ -114,8 +116,9 @@ impl PenBehaviour for Brush {
 
                     self.state = BrushState::Drawing {
                         path_builder: new_builder(
-                            engine_view.config.pens_config.brush_config.builder_type,
+                            &engine_view.config.pens_config.brush_config,
                             element,
+                            engine_view.camera.total_zoom(),
                             now,
                         ),
                         current_stroke_key,
@@ -387,13 +390,84 @@ fn trigger_brush_sound(engine_view: &mut EngineViewMut) {
 }
 
 fn new_builder(
-    builder_type: PenPathBuilderType,
+    brush_config: &BrushConfig,
     element: Element,
+    zoom: f64,
     now: Instant,
 ) -> Box<dyn Buildable<Emit = Segment>> {
-    match builder_type {
+    match brush_config.builder_type {
         PenPathBuilderType::Simple => Box::new(PenPathSimpleBuilder::start(element, now)),
         PenPathBuilderType::Curved => Box::new(PenPathCurvedBuilder::start(element, now)),
         PenPathBuilderType::Modeled => Box::new(PenPathModeledBuilder::start(element, now)),
+        PenPathBuilderType::Smoothed => Box::new(PenPathSmoothedBuilder::start(
+            element,
+            brush_config.smoothness,
+            zoom,
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Engine;
+    use crate::pens::PenStyle;
+    use p2d::math::Vector2;
+    use std::collections::HashSet;
+
+    fn down(x: f64, y: f64) -> PenEvent {
+        PenEvent::Down {
+            element: Element::new(Vector2::new(x, y), 0.5),
+            modifier_keys: HashSet::new(),
+        }
+    }
+
+    fn draw_zigzag(builder_type: PenPathBuilderType, smoothness: f64) -> Vec<Element> {
+        let mut engine = Engine::default();
+        {
+            let mut config = engine.config.write();
+            config.pens_config.brush_config.builder_type = builder_type;
+            config.pens_config.brush_config.smoothness = smoothness;
+        }
+        let _ = engine.change_pen_style(PenStyle::Brush);
+        let now = Instant::now();
+        for i in 0..200 {
+            let y = 100.0 + if i % 2 == 0 { 0.0 } else { 4.0 };
+            let _ = engine.handle_pen_event(down(100.0 + i as f64 * 2.0, y), None, now);
+        }
+        let _ = engine.handle_pen_event(
+            PenEvent::Up {
+                element: Element::new(Vector2::new(500.0, 100.0), 0.5),
+                modifier_keys: HashSet::new(),
+            },
+            None,
+            now,
+        );
+
+        let keys = engine.store.stroke_keys_unordered();
+        assert_eq!(keys.len(), 1, "exactly one stroke should be created");
+        match engine.store.get_stroke_ref(keys[0]) {
+            Some(Stroke::BrushStroke(brushstroke)) => brushstroke.path.clone().into_elements(),
+            other => panic!("expected a brush stroke, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn smoothed_builder_creates_smoothed_stroke() {
+        let raw = draw_zigzag(PenPathBuilderType::Smoothed, 0.0);
+        let smoothed = draw_zigzag(PenPathBuilderType::Smoothed, 0.5);
+        // With zero smoothness the raw input is kept.
+        assert_eq!(raw.len(), 201);
+        assert_eq!(smoothed.len(), raw.len());
+        // Endpoints are kept, the interior jitter is reduced.
+        assert_eq!(smoothed.first(), raw.first());
+        assert_eq!(smoothed.last(), raw.last());
+        let jitter = |els: &[Element]| {
+            els[50..150]
+                .iter()
+                .map(|e| (e.pos.y - 102.0).abs())
+                .fold(0.0, f64::max)
+        };
+        assert!(jitter(&smoothed) < jitter(&raw) * 0.25);
     }
 }

@@ -97,11 +97,14 @@ impl std::ops::DerefMut for SolidOptions {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename = "brush_config")]
 pub struct BrushConfig {
     #[serde(rename = "builder_type")]
     pub builder_type: PenPathBuilderType,
+    /// Smoothness used by the smoothed builder type, in range [0.0, 1.0].
+    #[serde(rename = "smoothness")]
+    pub smoothness: f64,
     #[serde(rename = "style")]
     pub style: BrushStyle,
     #[serde(rename = "marker_options")]
@@ -112,9 +115,25 @@ pub struct BrushConfig {
     pub textured_options: TexturedOptions,
 }
 
+impl Default for BrushConfig {
+    fn default() -> Self {
+        Self {
+            builder_type: PenPathBuilderType::default(),
+            smoothness: Self::SMOOTHNESS_DEFAULT,
+            style: BrushStyle::default(),
+            marker_options: MarkerOptions::default(),
+            solid_options: SolidOptions::default(),
+            textured_options: TexturedOptions::default(),
+        }
+    }
+}
+
 impl BrushConfig {
     pub const STROKE_WIDTH_MIN: f64 = 0.1;
     pub const STROKE_WIDTH_MAX: f64 = 500.0;
+    pub const SMOOTHNESS_MIN: f64 = 0.0;
+    pub const SMOOTHNESS_MAX: f64 = 1.0;
+    pub const SMOOTHNESS_DEFAULT: f64 = 0.25;
 
     pub(crate) fn layer_for_current_options(&self) -> StrokeLayer {
         match &self.style {

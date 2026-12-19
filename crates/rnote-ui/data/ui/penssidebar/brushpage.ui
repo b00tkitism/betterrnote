@@ -147,6 +147,27 @@
 Results in the best looking handwriting.</property>
                 </object>
               </child>
+              <child>
+                <object class="AdwActionRow" id="brush_buildertype_smoothed">
+                  <property name="title" translatable="yes">Smoothed</property>
+                  <property name="subtitle" translatable="yes">Smooths the raw input with an adjustable strength.
+High values straighten strokes.</property>
+                </object>
+              </child>
+            </object>
+          </child>
+          <child>
+            <object class="AdwPreferencesGroup">
+              <child>
+                <object class="AdwSpinRow" id="brush_smoothness_row">
+                  <property name="title" translatable="yes">Smoothness</property>
+                  <property name="subtitle" translatable="yes">Strength of the smoothed path modelling, in percent</property>
+                  <property name="adjustment">brush_smoothness_adj</property>
+                  <property name="numeric">true</property>
+                  <property name="digits">0</property>
+                  <property name="climb-rate">1</property>
+                </object>
+              </child>
             </object>
           </child>
           <child>
@@ -207,6 +228,12 @@ Results in the best looking handwriting.</property>
           </child>
         </object>
       </child>
+    </object>
+    <object class="GtkAdjustment" id="brush_smoothness_adj">
+      <property name="lower">0</property>
+      <property name="upper">100</property>
+      <property name="step-increment">1</property>
+      <property name="page-increment">10</property>
     </object>
     <object class="GtkAdjustment" id="texturedstyle_density_adj">
       <property name="step-increment">0.1</property>

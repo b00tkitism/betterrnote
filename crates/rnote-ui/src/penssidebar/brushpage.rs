@@ -39,6 +39,10 @@ mod imp {
         #[template_child]
         pub(crate) brush_buildertype_modeled: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub(crate) brush_buildertype_smoothed: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub(crate) brush_smoothness_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
         pub(crate) solidstyle_pressure_curves_row: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub(crate) texturedstyle_density_row: TemplateChild<adw::SpinRow>,
@@ -190,6 +194,10 @@ impl RnBrushPage {
                 .imp()
                 .brush_buildertype_listbox
                 .select_row(Some(&*self.imp().brush_buildertype_modeled)),
+            PenPathBuilderType::Smoothed => self
+                .imp()
+                .brush_buildertype_listbox
+                .select_row(Some(&*self.imp().brush_buildertype_smoothed)),
         }
     }
 
@@ -368,6 +376,31 @@ impl RnBrushPage {
                     .pens_config
                     .brush_config
                     .builder_type = buildertype;
+                brushpage
+                    .imp()
+                    .brush_smoothness_row
+                    .set_sensitive(buildertype == PenPathBuilderType::Smoothed);
+            }
+        ));
+
+        // Smoothness
+        imp.brush_smoothness_row.set_range(
+            BrushConfig::SMOOTHNESS_MIN * 100.0,
+            BrushConfig::SMOOTHNESS_MAX * 100.0,
+        );
+        imp.brush_smoothness_row
+            .set_value(BrushConfig::SMOOTHNESS_DEFAULT * 100.0);
+        imp.brush_smoothness_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .smoothness = (row.value() / 100.0)
+                    .clamp(BrushConfig::SMOOTHNESS_MIN, BrushConfig::SMOOTHNESS_MAX);
             }
         ));
 
@@ -451,6 +484,10 @@ impl RnBrushPage {
 
         self.set_brush_style(brush_config.style);
         self.set_buildertype(brush_config.builder_type);
+        imp.brush_smoothness_row
+            .set_value(brush_config.smoothness * 100.0);
+        imp.brush_smoothness_row
+            .set_sensitive(brush_config.builder_type == PenPathBuilderType::Smoothed);
 
         match brush_config.style {
             BrushStyle::Marker => {

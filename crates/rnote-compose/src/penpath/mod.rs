@@ -1,6 +1,8 @@
 // Modules
 mod element;
 mod segment;
+/// Arc-length Gaussian stroke smoothing.
+pub mod smoothing;
 
 // Re-exports
 pub use element::Element;

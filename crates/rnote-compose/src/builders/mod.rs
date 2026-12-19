@@ -12,6 +12,7 @@ mod linebuilder;
 mod penpathcurvedbuilder;
 mod penpathmodeledbuilder;
 mod penpathsimplebuilder;
+mod penpathsmoothedbuilder;
 mod polygonbuilder;
 mod polylinebuilder;
 mod quadbezbuilder;
@@ -30,6 +31,7 @@ pub use linebuilder::LineBuilder;
 pub use penpathcurvedbuilder::PenPathCurvedBuilder;
 pub use penpathmodeledbuilder::PenPathModeledBuilder;
 pub use penpathsimplebuilder::PenPathSimpleBuilder;
+pub use penpathsmoothedbuilder::PenPathSmoothedBuilder;
 pub use polygonbuilder::PolygonBuilder;
 pub use polylinebuilder::PolylineBuilder;
 pub use quadbezbuilder::QuadBezBuilder;
@@ -153,6 +155,8 @@ impl TryFrom<u32> for ShapeBuilderType {
     Clone,
     Debug,
     Default,
+    PartialEq,
+    Eq,
     Serialize,
     Deserialize,
     num_derive::FromPrimitive,
@@ -170,6 +174,9 @@ pub enum PenPathBuilderType {
     #[serde(rename = "modeled")]
     #[default]
     Modeled,
+    /// the smoothed pen path builder, applying arc-length Gaussian smoothing with a configurable smoothness
+    #[serde(rename = "smoothed")]
+    Smoothed,
 }
 
 impl TryFrom<u32> for PenPathBuilderType {
