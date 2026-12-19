@@ -6,6 +6,7 @@ mod flip_and_fit;
 mod guides;
 mod history_and_files;
 mod layers;
+mod measurements;
 mod nudge;
 mod selection_groups;
 mod selection_properties;

@@ -26,6 +26,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Shape recognition** (brush page, off by default): strokes that look like a line, triangle, rectangle or ellipse are replaced by the clean shape when the pen is lifted.
 - **Shape guides** (Tools page): show a line, rectangle or ellipse guide on the canvas; brush strokes are drawn along it. The Guide tool moves and resizes it.
 - **Snap to points of strokes**: the shape tool snaps to the ends of strokes and to the corners and centres of shapes (canvas menu, together with Snap Positions).
+- **Measurements**: the selector's stroke popover shows the size of the selection, the length of the selected strokes and the area of a closed one, in millimetres.
 - **Flip the selection** horizontally or vertically (Ctrl+Shift+H, Ctrl+Alt+H, or the arrange button on the selector page). Text moves to its mirrored place but stays readable.
 - **Zoom to fit** the whole drawing (Ctrl+9) or the selection (Ctrl+8), from the canvas menu. Works with a rotated canvas.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).

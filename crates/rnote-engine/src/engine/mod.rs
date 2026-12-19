@@ -177,6 +177,21 @@ impl EngineTaskReceiver {
     }
 }
 
+/// Measurements of the selection, in millimetres on paper (at the resolution of the document format).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Measurements {
+    /// The number of strokes that are selected.
+    pub count: usize,
+    /// The width of the bounds of the selection.
+    pub width: f64,
+    /// The height of the bounds of the selection.
+    pub height: f64,
+    /// The length of the outlines of the selected brush strokes and shapes together, when there are any.
+    pub length: Option<f64>,
+    /// The area in square millimetres that is enclosed, when a single closed stroke or shape is selected.
+    pub area: Option<f64>,
+}
+
 /// What selected strokes are aligned with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Alignment {
@@ -1030,6 +1045,72 @@ impl Engine {
     /// The kind of the shape guide that is shown, if any.
     pub fn guide_kind(&self) -> Option<crate::guide::GuideKind> {
         self.document.guide.map(|guide| guide.kind())
+    }
+
+    /// Measures the selection. Is `None` when nothing is selected.
+    ///
+    /// The values do not depend on the zoom or the rotation of the view.
+    pub fn selection_measurements(&self) -> Option<Measurements> {
+        use crate::strokes::Stroke;
+
+        /// A brush stroke is closed when its ends are nearer than this fraction of its length.
+        const CLOSED_GAP: f64 = 0.05;
+
+        let keys = self.store.selection_keys_as_rendered();
+        let bounds = self.store.bounds_for_strokes(&keys)?;
+        let mm_per_unit = 25.4 / self.document.config.format.dpi();
+        if !mm_per_unit.is_finite() {
+            return None;
+        }
+
+        // The outline of every stroke that has one, and whether it is closed.
+        let outlines: Vec<(Vec<Vector2>, bool)> = keys
+            .iter()
+            .filter_map(|&key| match self.store.get_stroke_ref(key)? {
+                Stroke::BrushStroke(brushstroke) => {
+                    let points = brushstroke.path.flattened();
+                    let length: f64 = points.windows(2).map(|p| (p[1] - p[0]).length()).sum();
+                    let gap = (*points.last()? - *points.first()?).length();
+                    let closed = points.len() > 2 && gap <= CLOSED_GAP * length;
+                    Some((points, closed))
+                }
+                Stroke::ShapeStroke(shapestroke) => Some(shapestroke.shape.outline_points()),
+                _ => None,
+            })
+            .collect();
+        let length = (!outlines.is_empty()).then(|| {
+            outlines
+                .iter()
+                .map(|(points, closed)| {
+                    let open: f64 = points.windows(2).map(|p| (p[1] - p[0]).length()).sum();
+                    let closing = match (closed, points.first(), points.last()) {
+                        (true, Some(first), Some(last)) => (*first - *last).length(),
+                        _ => 0.0,
+                    };
+                    open + closing
+                })
+                .sum::<f64>()
+                * mm_per_unit
+        });
+        let area = match (keys.len(), outlines.first()) {
+            (1, Some((points, true))) => {
+                // The shoelace formula.
+                let n = points.len();
+                let twice_area: f64 = (0..n)
+                    .map(|i| points[i].perp_dot(points[(i + 1) % n]))
+                    .sum();
+                Some(twice_area.abs() * 0.5 * mm_per_unit * mm_per_unit)
+            }
+            _ => None,
+        };
+
+        Some(Measurements {
+            count: keys.len(),
+            width: (bounds.maxs.x - bounds.mins.x) * mm_per_unit,
+            height: (bounds.maxs.y - bounds.mins.y) * mm_per_unit,
+            length,
+            area,
+        })
     }
 
     /// Finishes a change of the positions of selected strokes.

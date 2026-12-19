@@ -97,7 +97,7 @@
         </child>
         <child>
           <object class="GtkMenuButton" id="selection_smoothness_menubutton">
-            <property name="tooltip_text" translatable="yes">Width, Opacity and Smoothness of the Selected Strokes</property>
+            <property name="tooltip_text" translatable="yes">Measurements, Width, Opacity and Smoothness of the Selected Strokes</property>
             <property name="icon-name">selection-smoothness-symbolic</property>
             <property name="direction">left</property>
             <property name="popover">selection_smoothness_popover</property>
@@ -341,6 +341,23 @@
         <property name="margin-bottom">6</property>
         <property name="margin-start">6</property>
         <property name="margin-end">6</property>
+        <child>
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">Measurements</property>
+            <property name="halign">start</property>
+            <style>
+              <class name="heading" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="selection_measurements_label">
+            <property name="halign">start</property>
+            <property name="selectable">true</property>
+            <property name="wrap">true</property>
+            <property name="max-width-chars">30</property>
+          </object>
+        </child>
         <child>
           <object class="GtkLabel">
             <property name="label" translatable="yes">Width</property>

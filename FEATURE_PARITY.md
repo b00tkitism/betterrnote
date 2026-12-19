@@ -167,7 +167,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | MEA-001 | Drawing scale + units | PARTIAL | document format has physical units for pages | scale ratio, unit conversion | P2 | Measurements invariant to zoom/rotation |
-| MEA-002 | Live length/angle/area measurements | NOT_STARTED | — | reference: `MeasureElement`, `MeasurementLabel` | P2 | |
+| MEA-002 | Live length/angle/area measurements | PARTIAL | `Engine::selection_measurements`: size of the selection, length of the selected strokes and shapes, and the enclosed area of a single closed one, in millimetres on paper; shown in the selector's stroke popover. Independent of zoom and rotation. 4 tests; popover not tried by hand | live labels on the canvas while drawing (reference `MeasureElement`, `MeasurementLabel`), angles, other units | P2 | |
 
 ## 13. Colour
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 170 (44 compose, 126 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 174 (44 compose, 130 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -251,7 +251,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 4 | 3 | 50 % |
-| Measurement | 2 | 0 | 1 | 0 % |
+| Measurement | 2 | 0 | 2 | 0 % |
 | Colour | 4 | 2 | 2 | 50 % |
 | Interface | 5 | 2 | 2 | 40 % |
 | Library/Text/Images | 4 | 2 | 0 | 50 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **68** | **32** | **55 %** |
+| **All** | **124** | **68** | **33** | **55 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

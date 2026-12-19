@@ -209,3 +209,59 @@ impl Shape {
         }
     }
 }
+
+impl Shape {
+    /// The outline of the shape as a polyline, and whether it is closed.
+    pub fn outline_points(&self) -> (Vec<Vector2>, bool) {
+        match self {
+            Self::Line(line) => (vec![line.start, line.end], false),
+            Self::Arrow(arrow) => (vec![arrow.start, arrow.tip], false),
+            Self::Rectangle(rectangle) => (
+                rectangle.outline_lines().iter().map(|l| l.start).collect(),
+                true,
+            ),
+            Self::Ellipse(ellipse) => (
+                ellipse
+                    .approx_with_lines()
+                    .iter()
+                    .map(|l| l.start)
+                    .collect(),
+                true,
+            ),
+            Self::QuadraticBezier(quadbez) => {
+                let lines = quadbez.approx_with_lines(16);
+                (
+                    lines
+                        .iter()
+                        .map(|l| l.start)
+                        .chain(lines.last().map(|l| l.end))
+                        .collect(),
+                    false,
+                )
+            }
+            Self::CubicBezier(cubbez) => {
+                let lines = cubbez.approx_with_lines(16);
+                (
+                    lines
+                        .iter()
+                        .map(|l| l.start)
+                        .chain(lines.last().map(|l| l.end))
+                        .collect(),
+                    false,
+                )
+            }
+            Self::Polyline(polyline) => (
+                std::iter::once(polyline.start)
+                    .chain(polyline.path.iter().copied())
+                    .collect(),
+                false,
+            ),
+            Self::Polygon(polygon) => (
+                std::iter::once(polygon.start)
+                    .chain(polygon.path.iter().copied())
+                    .collect(),
+                true,
+            ),
+        }
+    }
+}

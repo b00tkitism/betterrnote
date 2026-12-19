@@ -43,6 +43,44 @@ impl PenPath {
             .collect()
     }
 
+    /// The points of the path as a polyline, with curved segments divided into short lines.
+    pub fn flattened(&self) -> Vec<Vector2> {
+        /// The number of lines a curved segment is divided into.
+        const CURVE_STEPS: usize = 16;
+
+        let mut points = vec![self.start.pos];
+        let mut start = self.start.pos;
+        for segment in &self.segments {
+            match segment {
+                Segment::LineTo { end } => points.push(end.pos),
+                Segment::QuadBezTo { cp, end } => {
+                    points.extend((1..=CURVE_STEPS).map(|i| {
+                        let t = i as f64 / CURVE_STEPS as f64;
+                        start.lerp(*cp, t).lerp(cp.lerp(end.pos, t), t)
+                    }));
+                }
+                Segment::CubBezTo { cp1, cp2, end } => {
+                    points.extend((1..=CURVE_STEPS).map(|i| {
+                        let t = i as f64 / CURVE_STEPS as f64;
+                        let (a, b, c) =
+                            (start.lerp(*cp1, t), cp1.lerp(*cp2, t), cp2.lerp(end.pos, t));
+                        a.lerp(b, t).lerp(b.lerp(c, t), t)
+                    }));
+                }
+            }
+            start = segment.end().pos;
+        }
+        points
+    }
+
+    /// The length of the path.
+    pub fn length(&self) -> f64 {
+        self.flattened()
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).length())
+            .sum()
+    }
+
     /// Moves every anchor by its weight times `delta`. `weights` has one entry per anchor, see [`Self::anchors`].
     ///
     /// The control points of curved segments move with the anchors on either side of them.

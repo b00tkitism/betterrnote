@@ -1,5 +1,6 @@
 // Imports
 use crate::RnAppWindow;
+use gettextrs::gettext;
 use gtk4::{
     CompositeTemplate, Popover, Scale, ToggleButton, Widget, glib, glib::clone, prelude::*,
     subclass::prelude::*,
@@ -28,6 +29,8 @@ mod imp {
         pub(crate) selection_smoothness_popover: TemplateChild<Popover>,
         #[template_child]
         pub(crate) selection_smoothness_scale: TemplateChild<Scale>,
+        #[template_child]
+        pub(crate) selection_measurements_label: TemplateChild<gtk4::Label>,
         #[template_child]
         pub(crate) selection_width_scale: TemplateChild<Scale>,
         #[template_child]
@@ -201,6 +204,23 @@ impl RnSelectorPage {
                         (engine.selection_stroke_width(), engine.selection_opacity())
                     })
                     .unwrap_or((None, None));
+                let measurements = appwindow
+                    .active_tab_canvas()
+                    .and_then(|canvas| canvas.engine_ref().selection_measurements());
+                let text = match measurements {
+                    Some(m) => {
+                        let mut text = format!("{:.1} × {:.1} mm", m.width, m.height);
+                        if let Some(length) = m.length {
+                            text.push_str(&format!("\n{} {length:.1} mm", gettext("Length:")));
+                        }
+                        if let Some(area) = m.area {
+                            text.push_str(&format!("\n{} {area:.1} mm²", gettext("Area:")));
+                        }
+                        text
+                    }
+                    None => gettext("Nothing is selected"),
+                };
+                imp.selection_measurements_label.set_label(&text);
                 imp.selection_width_scale.set_sensitive(width.is_some());
                 imp.selection_width_scale.set_value(width.unwrap_or(1.0));
                 imp.selection_opacity_scale.set_sensitive(opacity.is_some());
