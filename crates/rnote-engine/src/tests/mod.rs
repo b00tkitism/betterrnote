@@ -20,4 +20,5 @@ mod smoothing;
 mod snapping;
 mod stamp_brush;
 mod tool_slots;
+mod undo_stays_undone;
 mod z_order;
