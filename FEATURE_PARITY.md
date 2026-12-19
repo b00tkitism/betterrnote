@@ -166,7 +166,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PRC-004 | Snap to grid | IMPLEMENTED (upstream) | `Document::snap_position` | — | P1 | |
 | PRC-005 | Snap to points/endpoints/angles/objects | PARTIAL | **new**: the shape tool snaps to key points of strokes within 12 px (`snap::snap_position`, `StrokeStore::key_point_near`, `Shape::key_points`): ends of brush strokes; ends, corners, side centres and centres of shapes; corners of text and images. Menu toggle "Snap to Points of Strokes" (on by default, needs Snap Positions). Reference has `SnapToGrid`, `SnapToKeyPoints`, `snapToStrokePoints`. 5 tests; not tried by hand | snapping while moving a selection; a visible snap indicator; angle snapping exists only as the shape tool's constraints | P1 | |
 | PRC-006 | Grid types (square, dots, lines, isometric) | IMPLEMENTED (upstream) | `PatternStyle` | triangular grid | P1 | |
-| PRC-007 | Perspective grids (1/2/3-point) | NOT_STARTED | — | | P2 | |
+| PRC-007 | Perspective grids (1/2/3-point) | TESTED | **new**: `rnote-engine/src/perspective.rs` (`PerspectiveGrid`, the 19 presets with the reference vanishing-point positions, density default 30, lines every half turn / density starting half a step from the horizon, horizon through the first two points, ring of radius 5 at each point), drawn under the strokes (`draw_perspective_grid_to_gtk_snapshot`); brush strokes snap to the line towards the nearest vanishing point (one point: also horizontal/vertical; two point: also the vertical of the horizon) once the pen has moved 8 px; the guide tool drags vanishing points or the whole grid; settings group (points, preset, density, line weight, colour, opacity, snap, confine to artboard). Reference: `Perspective{1,2,3}PointGrid`, `GridPerspectiveProperties` | horizon angle handle for one point grids, tap-and-hold on a vanishing point to edit (the reference's `VanishingPointLongPressGesture`), pinch on a vanishing point | P2 | |
 | PRC-008 | Grid spacing/colour/rotation/origin | PARTIAL | spacing, colour | rotation, origin, major/minor | P2 | |
 
 ## 12. Measurement
@@ -263,7 +263,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Transformations | 7 | 6 | 0 | 86 % |
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 1 | 80 % |
 | Layers | 5 | 2 | 2 | 40 % |
-| Precision | 8 | 4 | 3 | 50 % |
+| Precision | 8 | 5 | 3 | 63 % |
 | Measurement | 2 | 0 | 2 | 0 % |
 | Colour | 4 | 3 | 1 | 75 % |
 | Interface | 10 | 4 | 5 | 40 % |
@@ -275,6 +275,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **137** | **78** | **38** | **57 %** |
+| **All** | **137** | **79** | **38** | **58 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

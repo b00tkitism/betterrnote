@@ -1183,6 +1183,68 @@ impl Engine {
         }
     }
 
+    /// The perspective grid, if one is shown.
+    pub fn perspective_grid(&self) -> Option<&crate::perspective::PerspectiveGrid> {
+        self.document.perspective.as_ref()
+    }
+
+    /// Shows a perspective grid with the preset's vanishing points around the middle of the view, keeping the
+    /// settings of the grid that is shown. `None` hides the grid.
+    pub fn set_perspective_preset(
+        &mut self,
+        preset: Option<crate::perspective::PerspectivePreset>,
+    ) -> WidgetFlags {
+        let center = self.camera.viewport().center();
+        let zoom = self.camera.total_zoom();
+        let new_grid = preset.map(|preset| {
+            let mut grid = self.document.perspective.clone().unwrap_or_default();
+            grid.apply_preset(preset, center, zoom);
+            grid
+        });
+        self.set_perspective_grid(new_grid)
+    }
+
+    /// Changes the number of vanishing points of the grid that is shown, or shows a grid of the kind.
+    pub fn set_perspective_kind(
+        &mut self,
+        kind: crate::perspective::PerspectiveKind,
+    ) -> WidgetFlags {
+        match self.document.perspective.clone() {
+            Some(mut grid) => {
+                grid.set_kind(kind, 350.0 / self.camera.total_zoom());
+                self.set_perspective_grid(Some(grid))
+            }
+            None => self.set_perspective_preset(Some(kind.presets()[0])),
+        }
+    }
+
+    /// Changes the settings of the perspective grid that is shown.
+    pub fn update_perspective_grid(
+        &mut self,
+        f: impl FnOnce(&mut crate::perspective::PerspectiveGrid),
+    ) -> WidgetFlags {
+        let Some(mut grid) = self.document.perspective.clone() else {
+            return WidgetFlags::default();
+        };
+        f(&mut grid);
+        self.set_perspective_grid(Some(grid))
+    }
+
+    fn set_perspective_grid(
+        &mut self,
+        grid: Option<crate::perspective::PerspectiveGrid>,
+    ) -> WidgetFlags {
+        if grid == self.document.perspective {
+            return WidgetFlags::default();
+        }
+        self.document.perspective = grid;
+        WidgetFlags {
+            redraw: true,
+            store_modified: true,
+            ..Default::default()
+        }
+    }
+
     /// The kind of the shape guide that is shown, if any.
     pub fn guide_kind(&self) -> Option<crate::guide::GuideKind> {
         self.document.guide.map(|guide| guide.kind())

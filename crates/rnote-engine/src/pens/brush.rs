@@ -40,15 +40,62 @@ enum BrushState {
     },
 }
 
+/// How a stroke is snapped to the perspective grid.
+#[derive(Debug, Clone, Copy, Default)]
+enum PerspectiveSnap {
+    /// Not snapped.
+    #[default]
+    Off,
+    /// The stroke started here and has not moved far enough to tell its direction.
+    Pending { start: p2d::math::Vector2 },
+    /// The stroke is drawn along the line through the start with the direction.
+    Along {
+        start: p2d::math::Vector2,
+        dir: p2d::math::Vector2,
+    },
+}
+
+impl PerspectiveSnap {
+    /// How far the pen must move before the direction of the stroke is chosen, in surface coordinates.
+    const DIRECTION_DIST: f64 = 8.0;
+
+    /// The position snapped to the grid, updating the state.
+    fn snap(
+        &mut self,
+        pos: p2d::math::Vector2,
+        grid: &crate::perspective::PerspectiveGrid,
+        total_zoom: f64,
+    ) -> p2d::math::Vector2 {
+        match *self {
+            Self::Off => pos,
+            Self::Pending { start } => {
+                if (pos - start).length() * total_zoom < Self::DIRECTION_DIST {
+                    return start;
+                }
+                match grid.nearest_snap_direction(start, pos - start) {
+                    Some(dir) => {
+                        *self = Self::Along { start, dir };
+                        start + dir * (pos - start).dot(dir)
+                    }
+                    None => start,
+                }
+            }
+            Self::Along { start, dir } => start + dir * (pos - start).dot(dir),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Brush {
     state: BrushState,
+    perspective_snap: PerspectiveSnap,
 }
 
 impl Default for Brush {
     fn default() -> Self {
         Self {
             state: BrushState::Idle,
+            perspective_snap: PerspectiveSnap::Off,
         }
     }
 }
@@ -84,6 +131,21 @@ impl PenBehaviour for Brush {
             && let PenEvent::Down { element, .. } | PenEvent::Up { element, .. } = &mut event
         {
             element.pos = guide.project(element.pos);
+        } else if let PenEvent::Down { element, .. } | PenEvent::Up { element, .. } = &mut event {
+            // With a perspective grid that snaps, strokes are drawn along its lines.
+            match engine_view.document.perspective.as_ref() {
+                Some(grid) if grid.snap => {
+                    if matches!(self.state, BrushState::Idle) {
+                        self.perspective_snap = PerspectiveSnap::Pending { start: element.pos };
+                    }
+                    element.pos = self.perspective_snap.snap(
+                        element.pos,
+                        grid,
+                        engine_view.camera.total_zoom(),
+                    );
+                }
+                _ => self.perspective_snap = PerspectiveSnap::Off,
+            }
         }
 
         let event_result = match (&mut self.state, event) {

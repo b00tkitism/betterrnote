@@ -3,6 +3,7 @@ mod artboard;
 mod penmoderow;
 mod penshortcutmodels;
 mod penshortcutrow;
+mod perspective;
 
 // Re-exports
 pub(crate) use penmoderow::RnPenModeRow;
@@ -36,6 +37,7 @@ mod imp {
     pub(crate) struct RnSettingsPanel {
         pub(crate) temporary_format: RefCell<Format>,
         pub(crate) artboard_group: RefCell<Option<super::artboard::ArtboardGroup>>,
+        pub(crate) perspective_group: RefCell<Option<super::perspective::PerspectiveGroup>>,
         pub(crate) app_restart_toast_singleton: RefCell<Option<adw::Toast>>,
 
         #[template_child]
@@ -433,6 +435,9 @@ impl RnSettingsPanel {
         if let Some(group) = self.imp().artboard_group.borrow().as_ref() {
             group.refresh(appwindow);
         }
+        if let Some(group) = self.imp().perspective_group.borrow().as_ref() {
+            group.refresh(appwindow);
+        }
     }
 
     fn refresh_general_ui(&self, appwindow: &RnAppWindow) {
@@ -591,6 +596,18 @@ impl RnSettingsPanel {
         }
         group.init(appwindow);
         imp.artboard_group.replace(Some(group));
+
+        // The perspective grid goes after the document and its background.
+        let group = perspective::PerspectiveGroup::new();
+        if let Some(parent) = imp
+            .doc_preferences_group
+            .parent()
+            .and_downcast::<gtk4::Box>()
+        {
+            parent.insert_child_after(group.widget(), Some(&*imp.doc_preferences_group));
+        }
+        group.init(appwindow);
+        imp.perspective_group.replace(Some(group));
     }
 
     fn setup_general(&self, appwindow: &RnAppWindow) {

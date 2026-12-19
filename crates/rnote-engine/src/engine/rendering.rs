@@ -217,6 +217,7 @@ impl Engine {
 
         self.draw_background_to_gtk_snapshot(snapshot)?;
         self.draw_format_borders_to_gtk_snapshot(snapshot)?;
+        self.draw_perspective_grid_to_gtk_snapshot(snapshot);
 
         // bottom image in blend (regular content)
         // Consecutive strokes of the same layer are drawn as a group, so the layer opacity applies to it as a whole.
@@ -412,6 +413,50 @@ impl Engine {
         }
 
         Ok(())
+    }
+
+    /// The perspective grid: the lines through the vanishing points, the horizon and a ring around each vanishing point.
+    #[cfg(feature = "ui")]
+    fn draw_perspective_grid_to_gtk_snapshot(&self, snapshot: &gtk4::Snapshot) {
+        use crate::ext::GdkRGBAExt;
+        use gtk4::{gdk, gsk, prelude::*};
+        use p2d::bounding_volume::BoundingVolume;
+
+        let Some(grid) = self.document.perspective.as_ref() else {
+            return;
+        };
+        let total_zoom = self.camera.total_zoom();
+        let mut bounds = self.camera.viewport().loosened(2.0 / total_zoom);
+        if grid.confine_to_artboard
+            && let Some(artboard) = self.document.artboard
+        {
+            let artboard = artboard.bounds();
+            if !artboard.intersects(&bounds) {
+                return;
+            }
+            bounds = artboard.intersection(&bounds).unwrap_or(artboard);
+        }
+        let color = grid
+            .color
+            .unwrap_or(self.document.config.background.pattern_color);
+        let mut rgba = gdk::RGBA::from_compose_color(color);
+        rgba.set_alpha(rgba.alpha() * grid.opacity.clamp(0.0, 1.0) as f32);
+
+        let path = gsk::PathBuilder::new();
+        for (a, b) in grid.lines_in(bounds) {
+            path.move_to(a.x as f32, a.y as f32);
+            path.line_to(b.x as f32, b.y as f32);
+        }
+        let radius =
+            (crate::perspective::PerspectiveGrid::VANISHING_POINT_RADIUS / total_zoom) as f32;
+        for point in &grid.vanishing_points {
+            path.add_circle(
+                &gtk4::graphene::Point::new(point.x as f32, point.y as f32),
+                radius,
+            );
+        }
+        let stroke = gsk::Stroke::new((grid.line_width / total_zoom) as f32);
+        snapshot.append_stroke(&path.to_path(), &stroke, &rgba);
     }
 
     /// The artboard: the canvas outside it is dimmed, and it has a thin frame.

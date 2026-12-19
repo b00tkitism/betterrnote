@@ -192,3 +192,80 @@ fn the_guide_is_saved_with_the_document() {
     let _ = loaded.load_snapshot(snapshot);
     assert_eq!(loaded.document.guide, Some(guide));
 }
+
+#[test]
+fn strokes_snap_to_the_perspective_grid() {
+    use crate::perspective::{PerspectiveGrid, PerspectivePreset};
+
+    let mut engine = brush_engine();
+    engine.document.perspective = Some(PerspectiveGrid::from_preset(
+        PerspectivePreset::TwoPointCentered,
+        Vector2::new(300.0, 100.0),
+        1.0,
+    ));
+    // Roughly towards the right vanishing point at (650, 100), with a wobble.
+    let start = Vector2::new(200.0, 300.0);
+    let points: Vec<Vector2> = (0..=30)
+        .map(|i| {
+            start
+                + Vector2::new(10.0 * i as f64, -4.0 * i as f64)
+                + Vector2::new(0.0, 6.0 * (i as f64).sin())
+        })
+        .collect();
+    pen(&mut engine, &points);
+    let dir = (Vector2::new(650.0, 100.0) - start).normalize();
+    for p in anchors(&engine) {
+        let off_line = (p - start).perp_dot(dir).abs();
+        assert!(off_line < 1e-6, "{p:?}");
+    }
+
+    // Without snapping the stroke is drawn as it is.
+    let mut engine = brush_engine();
+    let mut grid = PerspectiveGrid::from_preset(
+        PerspectivePreset::TwoPointCentered,
+        Vector2::new(300.0, 100.0),
+        1.0,
+    );
+    grid.snap = false;
+    engine.document.perspective = Some(grid);
+    pen(&mut engine, &points);
+    assert!(
+        anchors(&engine)
+            .iter()
+            .any(|p| (*p - start).perp_dot(dir).abs() > 1.0)
+    );
+}
+
+#[test]
+fn the_guide_tool_drags_vanishing_points() {
+    use crate::perspective::{PerspectiveGrid, PerspectivePreset};
+
+    let mut engine = Engine::default();
+    engine.document.perspective = Some(PerspectiveGrid::from_preset(
+        PerspectivePreset::TwoPointCentered,
+        Vector2::ZERO,
+        1.0,
+    ));
+    engine.config.write().pens_config.tools_config.style = ToolStyle::Guide;
+    let _ = engine.change_pen_style(PenStyle::Tools);
+    // Grab the left point, near enough.
+    pen(
+        &mut engine,
+        &[
+            Vector2::new(-345.0, 3.0),
+            Vector2::new(-300.0, 50.0),
+            Vector2::new(-200.0, 100.0),
+        ],
+    );
+    let grid = engine.document.perspective.as_ref().unwrap();
+    assert_eq!(grid.vanishing_points[0], Vector2::new(-200.0, 100.0));
+    assert_eq!(grid.vanishing_points[1], Vector2::new(350.0, 0.0));
+
+    // Away from the points the whole grid is moved.
+    pen(
+        &mut engine,
+        &[Vector2::new(0.0, 300.0), Vector2::new(10.0, 320.0)],
+    );
+    let grid = engine.document.perspective.as_ref().unwrap();
+    assert_eq!(grid.vanishing_points[1], Vector2::new(360.0, 20.0));
+}

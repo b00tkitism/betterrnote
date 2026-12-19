@@ -44,6 +44,9 @@ pub struct Document {
     /// The frame the drawing is made for and exported in. `None` is the infinite canvas.
     #[serde(rename = "artboard", skip_serializing_if = "Option::is_none")]
     pub artboard: Option<artboard::Artboard>,
+    /// The perspective grid, if one is shown.
+    #[serde(rename = "perspective", skip_serializing_if = "Option::is_none")]
+    pub perspective: Option<crate::perspective::PerspectiveGrid>,
 }
 
 /// A view of the canvas that is saved with the document.
@@ -86,6 +89,7 @@ impl Default for Document {
             guide: None,
             viewports: Vec::new(),
             artboard: None,
+            perspective: None,
         }
     }
 }

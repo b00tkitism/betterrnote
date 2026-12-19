@@ -5,6 +5,8 @@ Changes on top of upstream Rnote `8f2c599d`.
 ## Unreleased
 
 ### Added
+- **Perspective grids** with one, two or three vanishing points and the reference application's 19 presets (Centered, 1/2 Narrow, Side Ultrawide, 3/4 Ultrawide Below, …). Each vanishing point has a fan of lines (density 30 by default) and the horizon goes through the first two. With **Snap Strokes** on, brush strokes follow the line towards the nearest vanishing point, or the vertical. Drag vanishing points, or the whole grid, with the guide tool. Settings: Settings → Perspective Grid (preset, density, line weight, colour, opacity, confine to artboard). Saved with the document.
+  - Code: `rnote_engine::perspective`, `Document::perspective`, `Engine::set_perspective_preset`, `settingspanel/perspective.rs`.
 - A **Smoothed** path-modelling option for the brush, with an adjustable **Smoothness** (0–100 %). It is a Gaussian smoother that works along the stroke's length, modelled on the reference application: the effect is the same at any zoom, stroke ends are kept, and high values straighten strokes. Smoothing runs in real time: parts of the stroke that can't change anymore are committed while you draw, and the rest is previewed.
   - Code: `rnote_compose::penpath::smoothing`, `rnote_compose::builders::PenPathSmoothedBuilder`, `PenPathBuilderType::Smoothed`, `BrushConfig::smoothness`.
 - Smoothed brush strokes keep their **raw input** (the unsmoothed samples, the smoothness and the zoom they were drawn at). It is saved in `.rnote` files as an optional field, so older files and older versions are unaffected.

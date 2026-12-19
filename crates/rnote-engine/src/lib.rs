@@ -21,6 +21,7 @@ pub mod fileformats;
 pub mod guide;
 pub mod image;
 pub mod pens;
+pub mod perspective;
 pub mod selectioncollision;
 pub mod snap;
 pub mod store;
