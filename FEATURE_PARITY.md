@@ -59,7 +59,7 @@ The completion percentages at the end are counted from the rows of this table; t
 |---|---|---|---|---|---|---|
 | STR-001 | Unique stroke ID, drawing order | IMPLEMENTED (upstream) | slotmap `StrokeKey`, `ChronoComponent` | stable persistent IDs across save/load | P1 | |
 | STR-002 | Original input samples retained | TESTED | **new**: `BrushStroke::raw_input: Option<RawInput>` (raw elements, smoothness, start zoom), set by the Smoothed builder, sliced by the eraser, transformed with the stroke; optional serde field, so older files load unchanged | timestamps (STR-003) | P0 | Raw input survives save/load; re-smoothing reproducible |
-| STR-003 | Tilt, azimuth, velocity, timestamps per sample | NOT_STARTED | `Element {pos, pressure}` | extend `Element` (serde default), read GDK axes | P1 | Values round-trip through file |
+| STR-003 | Tilt, azimuth, velocity, timestamps per sample | IMPLEMENTED | **new**: `Element` stores an optional tilt (x/y, −1..1) and the time since stroke start (ms), packed into 8 bytes (element is 32 bytes); `tilt()`, `azimuth()`, `time()`, `speed_to()`. The brush records the time; the UI reads GDK `Xtilt`/`Ytilt` (incl. motion history) and turns them into canvas directions when the view is rotated. Optional serde fields, older files load unchanged. Kept by the Simple, Curved and Smoothed builders and in the raw input | not checked with a real pen (none available); the Modeled builder drops it; nothing renders from tilt yet (needs stamp brushes, REN-010) | P1 | Values round-trip through file |
 | STR-004 | Post-drawing brush / colour / width / opacity change | PARTIAL | selection colour change exists | width/opacity/brush replacement on selection | P1 | Undoable, preserves geometry |
 | STR-005 | Post-drawing smoothing change | TESTED | **new**: `Engine::change_selection_smoothness` (undoable, slider drags coalesce into one history entry), selector popover with a smoothness slider | — | P1 | Changing smoothness on selection regenerates path from raw input |
 | STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 48 (14 compose, 34 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 56 (21 compose, 35 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -242,7 +242,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 |---|---|---|---|---|
 | Canvas | 16 | 8 | 5 | 50 % |
 | Rendering | 12 | 5 | 4 | 42 % |
-| Stroke model | 9 | 3 | 4 | 33 % |
+| Stroke model | 9 | 4 | 4 | 44 % |
 | Input | 12 | 5 | 4 | 42 % |
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **51** | **30** | **41 %** |
+| **All** | **124** | **52** | **30** | **42 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

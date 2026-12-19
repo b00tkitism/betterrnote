@@ -209,3 +209,88 @@ fn files_from_older_versions_load_and_resave() {
         "expected the upstream test files, found {n_files}"
     );
 }
+
+fn only_brushstroke(engine: &Engine) -> &crate::strokes::BrushStroke {
+    let keys = engine.store.stroke_keys_as_rendered();
+    assert_eq!(keys.len(), 1);
+    match engine.store.get_stroke_ref(keys[0]) {
+        Some(crate::strokes::Stroke::BrushStroke(b)) => b,
+        other => panic!("expected a brush stroke, got {other:?}"),
+    }
+}
+
+/// Tilt comes with the input elements, the time is recorded by the brush. Both are saved with the stroke.
+#[test]
+fn tilt_and_time_are_recorded_and_saved() {
+    use rnote_compose::builders::PenPathBuilderType;
+    use std::time::Duration;
+
+    for builder in [PenPathBuilderType::Simple, PenPathBuilderType::Smoothed] {
+        let mut engine = brush_engine();
+        engine.config.write().pens_config.brush_config.builder_type = builder;
+        let start = Instant::now();
+        let n = 40;
+        for i in 0..n {
+            let element = Element::new(Vector2::new(50.0 + i as f64 * 5.0, 100.0), 0.5)
+                .with_tilt(Some(Vector2::new(0.3, -0.2)));
+            let now = start + Duration::from_millis(i * 8);
+            let event = if i + 1 < n {
+                PenEvent::Down {
+                    element,
+                    modifier_keys: HashSet::new(),
+                }
+            } else {
+                PenEvent::Up {
+                    element,
+                    modifier_keys: HashSet::new(),
+                }
+            };
+            let _ = engine.handle_pen_event(event, None, now);
+        }
+
+        let check = |engine: &Engine, what: &str| {
+            let stroke = only_brushstroke(engine);
+            let elements: Vec<Element> = match stroke.raw_input() {
+                Some(raw) => raw.elements.clone(),
+                None => std::iter::once(stroke.path.start)
+                    .chain(stroke.path.segments.iter().map(|s| s.end()))
+                    .collect(),
+            };
+            assert!(elements.len() > 10, "{builder:?} {what}");
+            assert_eq!(
+                elements[0].time(),
+                Some(Duration::ZERO),
+                "{builder:?} {what}"
+            );
+            let mut previous = Duration::ZERO;
+            for e in &elements {
+                assert_eq!(
+                    e.tilt(),
+                    Some(Vector2::new(0.3, -0.2)),
+                    "{builder:?} {what}"
+                );
+                let t = e
+                    .time()
+                    .unwrap_or_else(|| panic!("{builder:?} {what}: no time"));
+                assert!(t >= previous, "{builder:?} {what}: time goes backwards");
+                previous = t;
+            }
+            assert!(
+                previous >= Duration::from_millis(200),
+                "{builder:?} {what}: {previous:?}"
+            );
+            // The rendered path of a smoothed stroke keeps the sample data too.
+            assert!(stroke.path.start.time().is_some(), "{builder:?} {what}");
+            assert!(
+                stroke
+                    .path
+                    .segments
+                    .iter()
+                    .all(|s| s.end().tilt().is_some()),
+                "{builder:?} {what}"
+            );
+        };
+        check(&engine, "after drawing");
+        check(&load(save(&engine)).unwrap(), "after save and load");
+    }
+}

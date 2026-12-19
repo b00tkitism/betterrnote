@@ -11,6 +11,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Change the smoothness of selected strokes** after drawing, from a slider in the selector's popover. The path is regenerated from the raw input; it is undoable, and one drag of the slider is one undo step.
 - **Canvas rotation.** Rotate with two fingers together with pinch-zoom and pan; the rotation snaps to 0°/90°/180°/270° within 5°. Reset with *Reset Canvas Rotation* (Ctrl+Alt+0). Both rotation and snapping can be switched off in the canvas menu. The rotation is saved with the document view.
 - **Smoothness shortcuts**: Alt+] and Alt+[ change the brush smoothness in 10 % steps (increasing turns on Smoothed path modelling).
+- **Pen tilt and timing are recorded** with each stroke point (when the pen reports tilt) and saved in `.rnote` files. Nothing draws differently yet; this is the data stamp-style brushes will need.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).
 - Unit tests for smoothing and the smoothed builder, and an engine-level brush integration test.
 - Engine tests for raw input, re-smoothing (including undo), eraser splitting, camera rotation and `.rnote` round trips.

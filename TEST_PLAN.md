@@ -20,7 +20,8 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Raw input on brush strokes | `rnote-engine/src/strokes/brushstroke.rs` | 8 | raw input set/validated, transformed with the stroke, re-smoothing, sub-stroke slicing |
 | Brush config | `rnote-engine/src/pens/pensconfig/brushconfig.rs` | 1 | smoothness step, clamping, builder switch only on increase |
 | Engine: smoothing | `rnote-engine/src/tests/smoothing.rs` | 5 | raw input kept by Smoothed only; selection re-smoothing is undoable; raw input survives an `.rnote` round trip; eraser split keeps raw slices |
-| Engine: history and files | `rnote-engine/src/tests/history_and_files.rs` | 6 | undo/redo restores every step; a new action discards redo; trashing a selection is undoable; `.rnote` round trip; empty, garbage, truncated and bit-flipped files are rejected or loaded without a panic; the six upstream sample files (v0.5.5 to v0.15.0) load, re-save within 0.2 units and are stable on a second save |
+| Element sample data | `rnote-compose/src/penpath/element.rs` | 7 | element stays 32 bytes; tilt/time absent by default and not written; serde round trip; older elements load; clamping; tilt rotates with the element; speed |
+| Engine: history and files | `rnote-engine/src/tests/history_and_files.rs` | 7 | tilt and time recorded for the Simple and Smoothed builders and kept through save/load; undo/redo restores every step; a new action discards redo; trashing a selection is undoable; `.rnote` round trip; empty, garbage, truncated and bit-flipped files are rejected or loaded without a panic; the six upstream sample files (v0.5.5 to v0.15.0) load, re-save within 0.2 units and are stable on a second save |
 | Engine: benchmarks | `rnote-engine/src/tests/bench.rs` | 4 (ignored) | see PERFORMANCE.md |
 | Engine: camera rotation | `rnote-engine/src/tests/camera_rotation.rs` | 3 | rotation about a pivot keeps it fixed; snapping; rotation survives an `.rnote` round trip |
 
@@ -35,6 +36,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 - Windows 10 19045: the app starts after `meson install` (launch check, 15 s, no errors apart from upstream GTK min-size warnings).
 - Drawing with the Smoothed builder has not yet been checked by hand on a device. **Not verified.**
 - Two-finger rotation has not been tried on a touchscreen (none available). **Not verified.**
+- Pen tilt has not been read from a real pen (none available); only the storage and file path are tested. **Not verified.**
 - Windows 10 19045, after the repeat-node background change: a screenshot of a new document shows the dot pattern rendered and aligned. Extreme zoom levels (2 %, 6400 %) have not been looked at. **Not verified.**
 
 ## Findings from tests

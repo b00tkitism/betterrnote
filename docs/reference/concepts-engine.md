@@ -70,3 +70,12 @@ Deviations:
 - Stylus button actions: `secondaryButtonActionSmoothness`, `tertiaryButtonActionSmoothness`, `eraserActionSmoothness`.
 - Nudge: `Maybe<NudgeState>`.
 - Slice: `Maybe<SliceState>` and `vector<SliceHighlightPoint>`.
+
+## STR-003: touch samples
+
+Source: `input-TouchSample.inl.h` (`sub_1807A8640`).
+
+- A sample is 32 bytes: position and time in the first 16, then pressure (float, `+16`) with a "has pressure" flag (`+20`), then two floats (`+24`, `+28`) that are either both valid or both `FLT_MAX` (asserted). They are taken to be the pen tilt/orientation pair.
+- **Pressure response:** when pressure is enabled, `p' = (clamp(p³, −0.03, 0.9) + 0.03) / 0.93`, then clamped to a caller-supplied [min, max]. When pressure is disabled the value and its flag are cleared.
+- When tilt is disabled both tilt floats are set to `FLT_MAX`.
+- Here: `Element` keeps tilt as an optional pair and the time since stroke start. The cubic pressure response is not implemented; Rnote has its own `PressureCurve` options (STR-006).

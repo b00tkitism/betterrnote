@@ -133,7 +133,9 @@ impl GaussianSmoothing {
         if total_weight <= 0.0 || !total_weight.is_finite() {
             return elements[i];
         }
+        // Tilt and time belong to the input sample, they are kept as recorded.
         Element::new(pos_sum / total_weight, pressure_sum / total_weight)
+            .with_sample_data_of(&elements[i])
     }
 }
 

@@ -23,6 +23,8 @@ use rnote_compose::penevent::{PenEvent, PenProgress};
 use rnote_compose::penpath::{Element, Segment};
 use std::time::Instant;
 
+// There is one state per pen, so the size of the drawing variant does not matter.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 enum BrushState {
     Idle,
@@ -32,6 +34,8 @@ enum BrushState {
         preview_style: Style,
         /// The camera zoom when the stroke was started.
         start_zoom: f64,
+        /// When the stroke was started. Element times are relative to it.
+        start_time: Instant,
     },
 }
 
@@ -74,7 +78,8 @@ impl PenBehaviour for Brush {
         let mut widget_flags = WidgetFlags::default();
 
         let event_result = match (&mut self.state, event) {
-            (BrushState::Idle, PenEvent::Down { element, .. }) => {
+            (BrushState::Idle, PenEvent::Down { mut element, .. }) => {
+                element.set_time(Some(std::time::Duration::ZERO));
                 if !element.filter_by_bounds(
                     engine_view
                         .document
@@ -127,6 +132,7 @@ impl PenBehaviour for Brush {
                         current_stroke_key,
                         preview_style,
                         start_zoom: engine_view.camera.total_zoom(),
+                        start_time: now,
                     };
 
                     EventResult {
@@ -193,10 +199,17 @@ impl PenBehaviour for Brush {
                     path_builder,
                     current_stroke_key,
                     start_zoom,
+                    start_time,
                     ..
                 },
-                pen_event,
+                mut pen_event,
             ) => {
+                // Record when each sample arrived, relative to the start of the stroke.
+                if let PenEvent::Down { element, .. } | PenEvent::Up { element, .. } =
+                    &mut pen_event
+                {
+                    element.set_time(Some(now.saturating_duration_since(*start_time)));
+                }
                 let builder_result =
                     path_builder.handle_event(pen_event, now, Constraints::default());
                 let handled = builder_result.handled;

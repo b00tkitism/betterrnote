@@ -363,6 +363,16 @@ fn retrieve_pointer_elements(
 
     let mut elements = Vec::with_capacity(1);
 
+    // The pen tilt is reported relative to the screen. With a rotated view it is turned into canvas directions.
+    let view_rotation = canvas.engine_ref().camera.rotation();
+    let tilt_to_canvas = |tilt: Vector2| -> Vector2 {
+        if view_rotation == 0.0 {
+            tilt
+        } else {
+            p2d::glamx::DAffine2::from_angle(-view_rotation).transform_vector2(tilt)
+        }
+    };
+
     // Transforms the pos given in surface coordinate space to the canvas document coordinate space
     let transform_pos = |pos: Vector2| -> Vector2 {
         event_native
@@ -422,8 +432,17 @@ fn retrieve_pointer_elements(
             } else {
                 Element::PRESSURE_DEFAULT
             };
+            let tilt = (is_stylus
+                && available_axes.contains(gdk::AxisFlags::XTILT)
+                && available_axes.contains(gdk::AxisFlags::YTILT))
+            .then(|| {
+                tilt_to_canvas(Vector2::new(
+                    axes[crate::utils::axis_use_idx(gdk::AxisUse::Xtilt)],
+                    axes[crate::utils::axis_use_idx(gdk::AxisUse::Ytilt)],
+                ))
+            });
 
-            entries.push((Element::new(pos, pressure), entry_time));
+            entries.push((Element::new(pos, pressure).with_tilt(tilt), entry_time));
         }
 
         elements.extend(entries.into_iter().rev());
@@ -439,7 +458,16 @@ fn retrieve_pointer_elements(
         Element::PRESSURE_DEFAULT
     };
 
-    elements.push((Element::new(pos, pressure), now));
+    let tilt = if is_stylus {
+        event
+            .axis(gdk::AxisUse::Xtilt)
+            .zip(event.axis(gdk::AxisUse::Ytilt))
+            .map(|(x, y)| tilt_to_canvas(Vector2::new(x, y)))
+    } else {
+        None
+    };
+
+    elements.push((Element::new(pos, pressure).with_tilt(tilt), now));
 
     Some(elements)
 }
