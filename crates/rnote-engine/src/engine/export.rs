@@ -36,6 +36,9 @@ pub enum DocExportFormat {
     Pdf,
     #[serde(rename = "xopp")]
     Xopp,
+    /// The outlines of the strokes, for CAD programs.
+    #[serde(rename = "dxf")]
+    Dxf,
 }
 
 impl Default for DocExportFormat {
@@ -64,6 +67,7 @@ impl DocExportFormat {
             DocExportFormat::Svg => String::from("svg"),
             DocExportFormat::Pdf => String::from("pdf"),
             DocExportFormat::Xopp => String::from("xopp"),
+            DocExportFormat::Dxf => String::from("dxf"),
         }
     }
 }
@@ -410,7 +414,65 @@ impl Engine {
             DocExportFormat::Xopp => {
                 self.export_doc_as_xopp_bytes(title, doc_export_prefs_override)
             }
+            DocExportFormat::Dxf => {
+                let (oneshot_sender, oneshot_receiver) =
+                    oneshot::channel::<anyhow::Result<Vec<u8>>>();
+                if oneshot_sender
+                    .send(Ok(self.export_doc_as_dxf().into_bytes()))
+                    .is_err()
+                {
+                    error!("Sending result to receiver failed while exporting document as Dxf.");
+                }
+                oneshot_receiver
+            }
         }
+    }
+
+    /// The outlines of the brush strokes and shapes that are shown, as polylines in millimetres on paper.
+    ///
+    /// Text and images have no outline and are left out.
+    pub fn dxf_polylines(&self) -> Vec<crate::dxf::DxfPolyline> {
+        use crate::strokes::Stroke;
+
+        let mm_per_unit = 25.4 / self.document.config.format.dpi();
+        self.store
+            .stroke_keys_as_rendered()
+            .into_iter()
+            .filter_map(|key| {
+                let (points, closed, color) = match self.store.get_stroke_ref(key)? {
+                    Stroke::BrushStroke(brushstroke) => (
+                        brushstroke.path.flattened(),
+                        false,
+                        brushstroke.style.stroke_color(),
+                    ),
+                    Stroke::ShapeStroke(shapestroke) => {
+                        let (points, closed) = shapestroke.shape.outline_points();
+                        (points, closed, shapestroke.style.stroke_color())
+                    }
+                    _ => return None,
+                };
+                let layer = self
+                    .store
+                    .user_layer_of(key)
+                    .and_then(|id| self.store.layers().get(id))
+                    .map(|layer| layer.name.clone())
+                    .unwrap_or_default();
+                Some(crate::dxf::DxfPolyline {
+                    points: points
+                        .into_iter()
+                        .map(|p| [p.x * mm_per_unit, p.y * mm_per_unit])
+                        .collect(),
+                    closed,
+                    layer,
+                    color,
+                })
+            })
+            .collect()
+    }
+
+    /// The document as a DXF file, see [`Self::dxf_polylines`].
+    pub fn export_doc_as_dxf(&self) -> String {
+        crate::dxf::write_dxf(&self.dxf_polylines())
     }
 
     /// Export the doc with the strokes as Svg.

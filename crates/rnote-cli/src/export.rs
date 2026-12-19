@@ -326,6 +326,7 @@ fn doc_export_format_from_ext_str(format: &str) -> anyhow::Result<DocExportForma
         "svg" => Ok(DocExportFormat::Svg),
         "xopp" => Ok(DocExportFormat::Xopp),
         "pdf" => Ok(DocExportFormat::Pdf),
+        "dxf" => Ok(DocExportFormat::Dxf),
         ext => Err(anyhow::anyhow!(
             "Exporting document to format with extension \"{ext}\" is not supported."
         )),

@@ -32,6 +32,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Natural brushes**: a new brush style made of stamps, with pencil, charcoal and airbrush presets and flow, spacing and scatter settings (brush page).
 - **Saved views**: save the current position, zoom and rotation with the document and come back to it (canvas menu → Saved Views).
 - **Undo steps**: the number of steps that can be undone is a setting (10–1000).
+- **DXF export**: the outlines of the drawing as a DXF file for CAD programs, in millimetres and with the layers of the document (export dialog and command line).
 - **Flip the selection** horizontally or vertically (Ctrl+Shift+H, Ctrl+Alt+H, or the arrange button on the selector page). Text moves to its mirrored place but stays readable.
 - **Zoom to fit** the whole drawing (Ctrl+9) or the selection (Ctrl+8), from the canvas menu. Works with a rotated canvas.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).

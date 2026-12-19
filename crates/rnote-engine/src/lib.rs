@@ -14,6 +14,7 @@ pub mod audioplayer;
 pub mod camera;
 pub mod document;
 pub mod drawable;
+pub mod dxf;
 pub mod engine;
 pub mod ext;
 pub mod fileformats;

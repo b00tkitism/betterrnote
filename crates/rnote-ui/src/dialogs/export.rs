@@ -389,6 +389,18 @@ fn create_filedialog_export_doc(
             }
             filter.set_name(Some(&gettext("Xopp")));
         }
+        DocExportFormat::Dxf => {
+            if cfg!(target_os = "windows") {
+                filter.add_pattern("*.dxf");
+            } else {
+                filter.add_mime_type("image/vnd.dxf");
+                filter.add_pattern("*.dxf");
+            }
+            if cfg!(target_os = "macos") {
+                filter.add_suffix("dxf");
+            }
+            filter.set_name(Some(&gettext("Dxf")));
+        }
     }
     let file_ext = doc_export_prefs.export_format.file_ext();
     let file_name = crate::utils::default_file_title_for_export(

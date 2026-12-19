@@ -205,7 +205,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | IO-002 | Export SVG / PDF / PNG / JPEG | IMPLEMENTED (upstream) | `engine/export.rs` | DPI presets, transparent bg option | P1 | |
 | IO-003 | Xopp import/export | IMPLEMENTED (upstream) | `fileformats/xoppformat.rs` | — | P3 | |
 | IO-004 | PSD (layered) export | NOT_STARTED | — | needs LAY-001 | P2 | |
-| IO-005 | DXF export | NOT_STARTED | — | | P2 | |
+| IO-005 | DXF export | TESTED | `rnote-engine/src/dxf.rs` (R12 ASCII writer) and `Engine::export_doc_as_dxf`: outlines of brush strokes and shapes as polylines in millimetres, y up, on the layers of the document, with the nearest indexed colour; export dialog and `rnote-cli` (`.dxf`). 4 + 2 tests; a sample file was read by the ezdxf library with 0 audit errors. Dialog not tried by hand; not opened in a CAD program | stroke widths, fills, text, images, true colours, curves as splines | P2 | |
 | IO-006 | Print | IMPLEMENTED (upstream) | `print-doc` action | actual-scale printing | P2 | |
 
 ## 17. Documents / gallery
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 194 (50 compose, 144 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 200 (50 compose, 150 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -255,13 +255,13 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Colour | 4 | 2 | 2 | 50 % |
 | Interface | 5 | 2 | 2 | 40 % |
 | Library/Text/Images | 4 | 2 | 0 | 50 % |
-| Import/Export | 6 | 4 | 0 | 67 % |
+| Import/Export | 6 | 5 | 0 | 83 % |
 | Documents | 3 | 1 | 1 | 33 % |
 | Undo/redo | 2 | 2 | 0 | 100 % |
 | Platforms | 3 | 2 | 0 | 67 % |
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **72** | **33** | **58 %** |
+| **All** | **124** | **73** | **33** | **59 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

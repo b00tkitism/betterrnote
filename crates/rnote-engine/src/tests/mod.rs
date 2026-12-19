@@ -2,6 +2,7 @@
 
 mod bench;
 mod camera_rotation;
+mod dxf_export;
 mod flip_and_fit;
 mod guides;
 mod history_and_files;

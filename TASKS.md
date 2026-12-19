@@ -29,4 +29,5 @@ The highest-priority unblocked task comes first.
 | T-023 | Minimum pressure width and tapered ends | STR-006, STR-007 | TESTED by rendering (3 tests), not tried by hand. Open: freely editable curve |
 | T-024 | Natural (stamp) brushes with presets | BRU-004, BRU-005, REN-010 | TESTED in compose and engine (11 tests), sample picture checked by eye, not tried by hand in the app. Open: watercolour, textures, user presets |
 | T-025 | Saved views and configurable undo limit | CAN-010, HIS-002 | TESTED in the engine (5 tests), menu and setting not tried by hand |
+| T-026 | DXF export | IO-005 | TESTED (6 tests) and read back with ezdxf; dialog not tried by hand, not opened in a CAD program |
 | T-012 | User layers: model, engine operations, rendering/export, panel | LAY-001, LAY-002, LAY-004 | TESTED in the engine (14 tests); panel IMPLEMENTED, not tried by hand. Open: drag-to-reorder, thumbnails, blend modes, automatic layering mode |
