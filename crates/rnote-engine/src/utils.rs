@@ -177,3 +177,76 @@ where
 
     Ok(())
 }
+
+/// Writes a file so that it is never left half written: the bytes go to a temporary file next to it,
+/// which then replaces the file in one step. When anything fails (or the program is killed in between),
+/// the file that was there before is untouched.
+pub fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let file_name = path.file_name().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "path has no file name")
+    })?;
+    let mut tmp_name = std::ffi::OsString::from(".");
+    tmp_name.push(file_name);
+    tmp_name.push(format!(".{}.tmp", std::process::id()));
+    let tmp_path = path.with_file_name(tmp_name);
+
+    let write = || -> std::io::Result<()> {
+        let mut file = std::fs::File::create(&tmp_path)?;
+        file.write_all(bytes)?;
+        // The content must be on disk before it takes the place of the old file.
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&tmp_path, path)
+    };
+    let result = write();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp_path);
+    }
+    result
+}
+
+#[cfg(test)]
+mod atomic_write_tests {
+    use super::write_file_atomic;
+
+    fn test_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("rnote-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn writes_new_files_and_replaces_existing_ones() {
+        let dir = test_dir("atomic-write");
+        let path = dir.join("doc.rnote");
+        write_file_atomic(&path, b"first").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"first");
+        write_file_atomic(&path, b"second, longer").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"second, longer");
+        // Shorter content does not leave a rest of the old one.
+        write_file_atomic(&path, b"3").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"3");
+        // No temporary file is left behind.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_old_file_untouched() {
+        let dir = test_dir("atomic-write-fail");
+        let path = dir.join("doc.rnote");
+        write_file_atomic(&path, b"precious").unwrap();
+        // A directory is in the way of the temporary file, so writing fails.
+        let tmp = dir.join(format!(".doc.rnote.{}.tmp", std::process::id()));
+        std::fs::create_dir(&tmp).unwrap();
+        assert!(write_file_atomic(&path, b"new").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"precious");
+        // Writing into a directory that does not exist fails without creating anything.
+        assert!(write_file_atomic(&dir.join("missing").join("doc.rnote"), b"x").is_err());
+        assert!(write_file_atomic(std::path::Path::new(""), b"x").is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

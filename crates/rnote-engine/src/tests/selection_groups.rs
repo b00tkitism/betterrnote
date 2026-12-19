@@ -249,3 +249,47 @@ fn distributing_makes_the_gaps_equal() {
     select(&mut engine, &[a, b]);
     assert!(!engine.distribute_selection(true).store_modified);
 }
+
+#[test]
+fn shift_click_adds_to_and_removes_from_the_selection() {
+    use rnote_compose::penevent::ModifierKey;
+
+    let mut engine = Engine::default();
+    let [a, b, c] = three_lines(&mut engine);
+    let click = |engine: &mut Engine, pos: Vector2| {
+        let element = Element::new(pos, 0.5);
+        let modifier_keys = HashSet::from([ModifierKey::KeyboardShift]);
+        let now = Instant::now();
+        let _ = engine.handle_pen_event(
+            PenEvent::Down {
+                element,
+                modifier_keys: modifier_keys.clone(),
+            },
+            None,
+            now,
+        );
+        let _ = engine.handle_pen_event(
+            PenEvent::Up {
+                element,
+                modifier_keys,
+            },
+            None,
+            now,
+        );
+    };
+
+    let _ = engine.select_all_strokes();
+    assert_eq!(selected(&engine).len(), 3);
+    // Shift-click on a selected stroke takes it out.
+    click(&mut engine, Vector2::new(125.0, 100.0));
+    assert_eq!(selected(&engine), HashSet::from([b, c]));
+    // Shift-click on it again adds it back.
+    click(&mut engine, Vector2::new(125.0, 100.0));
+    assert_eq!(selected(&engine), HashSet::from([a, b, c]));
+    // The last selected stroke is not taken out.
+    click(&mut engine, Vector2::new(125.0, 100.0));
+    click(&mut engine, Vector2::new(250.0, 300.0));
+    assert_eq!(selected(&engine), HashSet::from([c]));
+    click(&mut engine, Vector2::new(715.0, 200.0));
+    assert_eq!(selected(&engine), HashSet::from([c]));
+}

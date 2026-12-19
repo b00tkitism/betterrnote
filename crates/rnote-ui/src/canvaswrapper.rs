@@ -884,6 +884,77 @@ mod imp {
             }
 
             {
+                // Taps with two fingers undo, taps with three fingers redo.
+                // The controller only watches the touch events, it does not take them away from the other gestures.
+                let tap_controller = gtk4::EventControllerLegacy::builder()
+                    .name("touch_multi_finger_tap_controller")
+                    .propagation_phase(PropagationPhase::Capture)
+                    .build();
+                let detector = Rc::new(RefCell::new(
+                    rnote_engine::taps::MultiFingerTapDetector::default(),
+                ));
+                tap_controller.connect_event(clone!(
+                    #[weak(rename_to=canvaswrapper)]
+                    obj,
+                    #[upgrade_or]
+                    glib::Propagation::Proceed,
+                    move |_, event| {
+                        use glib::translate::ToGlibPtr;
+
+                        let event_type = event.event_type();
+                        if !matches!(
+                            event_type,
+                            gdk::EventType::TouchBegin
+                                | gdk::EventType::TouchUpdate
+                                | gdk::EventType::TouchEnd
+                                | gdk::EventType::TouchCancel
+                        ) || event
+                            .device()
+                            .is_some_and(|device| device.source() != gdk::InputSource::Touchscreen)
+                        {
+                            return glib::Propagation::Proceed;
+                        }
+                        // The sequence identifies the finger.
+                        let id = {
+                            let sequence = event.event_sequence();
+                            let ptr: *const gdk::ffi::GdkEventSequence = sequence.to_glib_none().0;
+                            ptr as usize
+                        };
+                        let pos = event.position().map(|(x, y)| [x, y]);
+                        let mut detector = detector.borrow_mut();
+                        let tapped = match (event_type, pos) {
+                            (gdk::EventType::TouchBegin, Some(pos)) => {
+                                detector.begin(id, pos, event.time());
+                                None
+                            }
+                            (gdk::EventType::TouchUpdate, Some(pos)) => {
+                                detector.update(id, pos);
+                                None
+                            }
+                            (gdk::EventType::TouchEnd, _) => detector.end(id, event.time()),
+                            _ => {
+                                detector.cancel();
+                                None
+                            }
+                        };
+                        drop(detector);
+                        let action = match tapped {
+                            Some(2) => Some("win.undo"),
+                            Some(3) => Some("win.redo"),
+                            _ => None,
+                        };
+                        if let Some(action) = action
+                            && let Err(e) = canvaswrapper.activate_action(action, None)
+                        {
+                            tracing::error!("Activating '{action}' after a tap failed, Err: {e:?}");
+                        }
+                        glib::Propagation::Proceed
+                    }
+                ));
+                self.scroller.add_controller(tap_controller);
+            }
+
+            {
                 // Shortcut with touch two-finger long-press.
                 self.touch_two_finger_long_press_gesture
                     .connect_pressed(clone!(

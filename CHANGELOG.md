@@ -21,6 +21,8 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Eraser (split mode)** now cuts strokes exactly at the edge of the eraser instead of removing whole path segments.
 - **Group and ungroup** the selection (Ctrl+G, Ctrl+Shift+G): grouped strokes are selected together. **Invert selection**, **align** (left, centre, right, top, middle, bottom) and **distribute** (equal gaps) are in the selector's arrange popover.
 - **Colour picker tool** (Tools page): press on the canvas to take the colour of the stroke under the pen as the stroke colour.
+- **Safer saving**: documents are written to a temporary file that then replaces the old one, so a crash or full disk while saving no longer destroys the document.
+- **Two-finger tap undoes, three-finger tap redoes** (touchscreens). Shift-click on a selected stroke takes it out of the selection.
 - **Flip the selection** horizontally or vertically (Ctrl+Shift+H, Ctrl+Alt+H, or the arrange button on the selector page). Text moves to its mirrored place but stays readable.
 - **Zoom to fit** the whole drawing (Ctrl+9) or the selection (Ctrl+8), from the canvas menu. Works with a rotated canvas.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).

@@ -22,4 +22,5 @@ The highest-priority unblocked task comes first.
 | T-016 | Width and opacity of the selection | STR-004 | TESTED in the engine (6 tests), sliders not tried by hand. Open: brush type replacement |
 | T-017 | Group / ungroup, invert selection, align, distribute | STR-009, TRF-006, TRF-007, SEL-003 | TESTED in the engine (8 tests), buttons not tried by hand |
 | T-018 | Colour picker tool | COL-003 | TESTED in the engine (1 test), not tried by hand. Open: sampling rendered pixels |
+| T-019 | Atomic save, tap undo/redo, shift-click deselect | DOC-003, INP-008, SEL-004 | Tests pass; tap gesture not tried on a touchscreen, saving not tried by hand |
 | T-012 | User layers: model, engine operations, rendering/export, panel | LAY-001, LAY-002, LAY-004 | TESTED in the engine (14 tests); panel IMPLEMENTED, not tried by hand. Open: drag-to-reorder, thumbnails, blend modes, automatic layering mode |

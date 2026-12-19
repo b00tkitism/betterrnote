@@ -98,11 +98,39 @@ impl Selector {
                         {
                             let key_to_add = key_to_add.unwrap();
                             engine_view.store.set_selected(key_to_add, true);
-                            selection.push(key_to_add);
+                            // The stroke can bring its group with it.
+                            *selection = engine_view.store.selection_keys_as_rendered();
                             if let Some(new_bounds) =
                                 engine_view.store.bounds_for_strokes(selection)
                             {
                                 *selection_bounds = new_bounds;
+                            }
+                        } else if modifier_keys.contains(&ModifierKey::KeyboardShift)
+                            && selection.len() > 1
+                            && key_to_add
+                                .and_then(|key| engine_view.store.selected(key))
+                                .unwrap_or(false)
+                        {
+                            // while pressing Shift, a selected stroke is taken out of the selection
+                            // (together with its group)
+                            let key_to_remove = key_to_add.unwrap();
+                            let group = engine_view.store.group_of(key_to_remove);
+                            let removed: Vec<StrokeKey> = selection
+                                .iter()
+                                .copied()
+                                .filter(|&key| {
+                                    key == key_to_remove
+                                        || (group != 0 && engine_view.store.group_of(key) == group)
+                                })
+                                .collect();
+                            if removed.len() < selection.len() {
+                                engine_view.store.set_selected_keys(&removed, false);
+                                selection.retain(|key| !removed.contains(key));
+                                if let Some(new_bounds) =
+                                    engine_view.store.bounds_for_strokes(selection)
+                                {
+                                    *selection_bounds = new_bounds;
+                                }
                             }
                         } else if Self::rotate_node_sphere(*selection_bounds, engine_view.camera)
                             .contains_local_point(element.pos)
@@ -181,7 +209,8 @@ impl Selector {
                             // clicking on a selection node
                             let key_to_add = key_to_add.unwrap();
                             engine_view.store.set_selected(key_to_add, true);
-                            selection.push(key_to_add);
+                            // The stroke can bring its group with it.
+                            *selection = engine_view.store.selection_keys_as_rendered();
                             if let Some(new_bounds) =
                                 engine_view.store.bounds_for_strokes(selection)
                             {

@@ -78,7 +78,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | INP-005 | Touch drawing toggle / finger navigation | IMPLEMENTED (upstream) | `touch-drawing` setting | none | P1 | |
 | INP-006 | Tilt / azimuth reading | IMPLEMENTED | GDK `Xtilt`/`Ytilt` read in `canvas/input.rs`, rotated into canvas space, stored in `Element` and saved. Storage and file path are tested; not read from a real pen | brushes that use tilt | P1 | Values in `Element`, capability-detected |
 | INP-007 | Hover preview | PARTIAL | `PenEvent::Proximity` handled | brush outline preview | P2 | |
-| INP-008 | Two-finger undo / three-finger redo | NOT_STARTED | two-finger long-press shortcut exists | tap gesture recognizers (reference `MultiFingerTapGesture`) | P1 | |
+| INP-008 | Two-finger undo / three-finger redo | IMPLEMENTED | `rnote_engine::taps::MultiFingerTapDetector` (4 tests) and a touch event controller on the canvas: a two-finger tap undoes, a three-finger tap redoes. Reference: `MultiFingerTapGesture`, `twoFingerTapOption` / `threeFingerTapOption` / `fourFingerTapOption`. **Not tried on a touchscreen** | configurable actions; thresholds (350 ms, 20 px) are own choices | P1 | |
 | INP-009 | Palm rejection, touch suppression while pen | PARTIAL | `reject_pointer_input` | suppress touch for N ms after pen contact | P1 | |
 | INP-010 | Predicted input / prediction correction | PARTIAL | `PenPathModeledBuilder` prediction (ink-stroke-modeler) | — | P2 | |
 | INP-011 | Long-press colour pick / selection | PARTIAL | long-press → context menu | configurable | P2 | |
@@ -115,7 +115,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | SEL-001 | Lasso / rectangle / single / intersecting-path | IMPLEMENTED (upstream) | `pens/selector/`, `SelectorStyle` | — | P0 | |
 | SEL-002 | Select all / deselect | IMPLEMENTED (upstream) | engine actions | — | P0 | |
 | SEL-003 | Invert selection, select by layer/brush/colour/type | PARTIAL | invert selection (`Engine::invert_selection`), select layer contents (LAY-001). 1 test | select by brush / colour / type | P2 | |
-| SEL-004 | Additive/subtractive selection | NOT_STARTED | — | modifier-key handling | P2 | |
+| SEL-004 | Additive/subtractive selection | TESTED | Shift-click adds a stroke to the selection (upstream) and now also takes a selected one out, groups stay together. 1 test | — | P2 | |
 | SEL-005 | Selection inspector / mixed properties | NOT_STARTED | — | UI panel | P2 | |
 
 ## 8. Transformations
@@ -214,7 +214,7 @@ The completion percentages at the end are counted from the rows of this table; t
 |---|---|---|---|---|---|---|
 | DOC-001 | Workspace browser, tabs, autosave | IMPLEMENTED (upstream) | `rnote-ui/src/workspacebrowser/` | — | P1 | |
 | DOC-002 | Thumbnail gallery | NOT_STARTED | CLI `thumbnail` command exists | gallery view | P2 | |
-| DOC-003 | Atomic writes / crash recovery | PARTIAL | to audit | atomic rename-on-save | P1 | |
+| DOC-003 | Atomic writes / crash recovery | PARTIAL | **new**: saving writes a temporary file and renames it over the document (`rnote_engine::utils::write_file_atomic`), before it truncated the document and wrote in place. 2 tests of the function; saving from the app not tried by hand | autosave / recovery of unsaved work after a crash | P1 | |
 
 ## 18. Undo/redo
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 137 (37 compose, 100 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 144 (37 compose, 107 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -243,10 +243,10 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Canvas | 16 | 8 | 5 | 50 % |
 | Rendering | 12 | 5 | 4 | 42 % |
 | Stroke model | 9 | 6 | 3 | 67 % |
-| Input | 12 | 6 | 4 | 50 % |
+| Input | 12 | 7 | 4 | 58 % |
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
-| Selection | 5 | 2 | 1 | 40 % |
+| Selection | 5 | 3 | 1 | 60 % |
 | Transformations | 7 | 6 | 0 | 86 % |
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **65** | **30** | **52 %** |
+| **All** | **124** | **67** | **30** | **54 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

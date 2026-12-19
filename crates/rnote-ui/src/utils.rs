@@ -1,7 +1,6 @@
 // Imports
 use crate::FileType;
 use anyhow::Context;
-use futures::AsyncWriteExt;
 use gettextrs::pgettext;
 use gtk4::{gdk, gio, prelude::*};
 use palette::convert::IntoColor;
@@ -61,6 +60,8 @@ pub(crate) fn find_drafts() -> Vec<PathBuf> {
 }
 
 /// Create a new file or replace if it already exists, asynchronously.
+///
+/// The file is replaced in one step, it is never left half written.
 pub(crate) async fn create_replace_file_future(
     bytes: Vec<u8>,
     file: &gio::File,
@@ -70,24 +71,13 @@ pub(crate) async fn create_replace_file_future(
             "Can't create-replace file that has no path."
         ));
     };
-    let mut write_file = async_fs::OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .open(&file_path)
+    // Written to a temporary file that then replaces the old one, so that a crash or a full disk
+    // while saving can not destroy the document.
+    let display_path = file_path.display().to_string();
+    gio::spawn_blocking(move || rnote_engine::utils::write_file_atomic(&file_path, &bytes))
         .await
-        .context(format!(
-            "Failed to create/open/truncate file for path '{}'",
-            file_path.display()
-        ))?;
-    write_file.write_all(&bytes).await.context(format!(
-        "Failed to write bytes to file with path '{}'",
-        file_path.display()
-    ))?;
-    write_file.sync_all().await.context(format!(
-        "Failed to sync file after writing with path '{}'",
-        file_path.display()
-    ))?;
+        .map_err(|_| anyhow::anyhow!("Writing the file with path '{display_path}' panicked"))?
+        .context(format!("Failed to write file with path '{display_path}'"))?;
     Ok(())
 }
 
