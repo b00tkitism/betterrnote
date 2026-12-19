@@ -98,6 +98,12 @@ Classes: `nudge::Tool`, `nudge::PullTool`, `nudge::PushTool`, `drawing::NudgeSet
 - **End** (`sub_1809453F0`) commits the cut, **cancel** (`sub_180942C80`) reverts it.
 - Rnote: the same capsule sweep and in-place replacement. Own choices: the default size (6 px), how the cut is computed (bisection on the distance to the capsule; exact for lines by convexity, sampled at half the radius for Béziers) and the handling of raw input. The highlights are not implemented.
 
+## STR-009 / TRF-007: groups
+
+- App DLL commands `GroupSelection`, `UngroupSelection`, `SelectAll`, `DeselectAll`; Core settings `shortcutSelectionGroup`, `shortcutSelectionUngroup` and undo labels "group items" / "ungroup items". Groups are `GroupLayerItem` nodes in the drawing tree.
+- No align, distribute or invert-selection command was found in either binary (only `AlignToGrid`). Rnote has them as own additions.
+- Rnote: a flat group id per stroke instead of tree nodes, so groups can not be nested.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.

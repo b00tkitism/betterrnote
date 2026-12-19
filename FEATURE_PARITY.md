@@ -65,7 +65,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
 | STR-007 | Tapering, caps, joins | PARTIAL | `LineCap::{Straight, Rounded}` | taper start/end | P2 | |
 | STR-008 | Stroke splitting at exact intersection | TESTED | `slice_path` splits line, quadratic and cubic segments at the exact crossing (used by the slice tool, SLC-001). The eraser's split mode still removes whole segments | — | P1 | |
-| STR-009 | Stroke grouping | NOT_STARTED | — | group component | P2 | |
+| STR-009 | Stroke grouping | TESTED | groups stored per stroke (`ChronoComponent::group`), `Engine::group_selection` / `ungroup_selection` (Ctrl+G, Ctrl+Shift+G); selecting one member selects the group; duplicates form a new group; saved; undoable. Reference has `GroupSelection` / `UngroupSelection`. 4 tests; buttons not tried by hand | nested groups; groups are lost on copy and paste | P2 | |
 
 ## 4. Input (stylus/touch)
 
@@ -114,7 +114,7 @@ The completion percentages at the end are counted from the rows of this table; t
 |---|---|---|---|---|---|---|
 | SEL-001 | Lasso / rectangle / single / intersecting-path | IMPLEMENTED (upstream) | `pens/selector/`, `SelectorStyle` | — | P0 | |
 | SEL-002 | Select all / deselect | IMPLEMENTED (upstream) | engine actions | — | P0 | |
-| SEL-003 | Invert selection, select by layer/brush/colour/type | NOT_STARTED | — | filters on store | P2 | |
+| SEL-003 | Invert selection, select by layer/brush/colour/type | PARTIAL | invert selection (`Engine::invert_selection`), select layer contents (LAY-001). 1 test | select by brush / colour / type | P2 | |
 | SEL-004 | Additive/subtractive selection | NOT_STARTED | — | modifier-key handling | P2 | |
 | SEL-005 | Selection inspector / mixed properties | NOT_STARTED | — | UI panel | P2 | |
 
@@ -127,8 +127,8 @@ The completion percentages at the end are counted from the rows of this table; t
 | TRF-003 | Flip H/V | TESTED | `Engine::flip_selection` mirrors about the selection centre (reference: `FlipHorizontally`, `FlipVertically`); text is moved but stays readable; undoable. Ctrl+Shift+H / Ctrl+Alt+H and the arrange popover; buttons not tried by hand | — | P1 | |
 | TRF-004 | Numeric transform entry, skew | NOT_STARTED | — | | P2 | |
 | TRF-005 | Z-order (front/back/forward/backward) | TESTED | **new**: `StrokeStore::change_z_order` + `Engine::change_selection_z_order` (within the stroke's layer, relative order of several strokes kept, one step goes over the next *overlapping* stroke), actions `win.selection-to-front/forward/backward/to-back` (Ctrl+Shift+] / Ctrl+] / Ctrl+[ / Ctrl+Shift+[), "Stacking Order" popover on the selector page. Selecting a stroke no longer moves it to the top (upstream did that on every select/deselect) | buttons and shortcuts not tried by hand | P1 | Undoable, persists |
-| TRF-006 | Align / distribute | NOT_STARTED | — | | P2 | |
-| TRF-007 | Group / ungroup | NOT_STARTED | — | | P2 | |
+| TRF-006 | Align / distribute | TESTED | `Engine::align_selection` (6 alignments) and `distribute_selection` (equal gaps), groups move as a whole, in the selector arrange popover. Not found in the reference (own addition). 3 tests; buttons not tried by hand | — | P2 | |
+| TRF-007 | Group / ungroup | TESTED | see STR-009 | — | P2 | |
 
 ## 9. Nudge, slice, eraser, masks
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 128 (37 compose, 91 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 136 (37 compose, 99 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -242,12 +242,12 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 |---|---|---|---|---|
 | Canvas | 16 | 8 | 5 | 50 % |
 | Rendering | 12 | 5 | 4 | 42 % |
-| Stroke model | 9 | 5 | 3 | 56 % |
+| Stroke model | 9 | 6 | 3 | 67 % |
 | Input | 12 | 6 | 4 | 50 % |
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
-| Selection | 5 | 2 | 0 | 40 % |
-| Transformations | 7 | 4 | 0 | 57 % |
+| Selection | 5 | 2 | 1 | 40 % |
+| Transformations | 7 | 6 | 0 | 86 % |
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
 | Precision | 8 | 3 | 1 | 38 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **61** | **29** | **49 %** |
+| **All** | **124** | **64** | **30** | **52 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

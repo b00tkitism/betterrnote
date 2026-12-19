@@ -61,6 +61,15 @@ pub struct ChronoComponent {
     t: u32,
     #[serde(rename = "layer")]
     pub layer: StrokeLayer,
+    /// The group the stroke belongs to, `0` when it is not grouped.
+    ///
+    /// Grouped strokes are selected together.
+    #[serde(rename = "group", skip_serializing_if = "is_zero")]
+    pub group: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 impl Default for ChronoComponent {
@@ -68,13 +77,14 @@ impl Default for ChronoComponent {
         Self {
             t: 0,
             layer: StrokeLayer::default(),
+            group: 0,
         }
     }
 }
 
 impl ChronoComponent {
     pub(crate) fn new(t: u32, layer: StrokeLayer) -> Self {
-        Self { t, layer }
+        Self { t, layer, group: 0 }
     }
 }
 

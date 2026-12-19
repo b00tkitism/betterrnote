@@ -19,6 +19,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Slice tool** (Tools page): drag across brush strokes to cut them. Strokes are split exactly where the cut crosses them and what is under the cut is removed; the width of the cut is set on the Tools page. The pieces keep their style, layer and place in the stacking order.
 - **Width and opacity of selected strokes** can be changed after drawing, from the selector's stroke popover (next to smoothness).
 - **Eraser (split mode)** now cuts strokes exactly at the edge of the eraser instead of removing whole path segments.
+- **Group and ungroup** the selection (Ctrl+G, Ctrl+Shift+G): grouped strokes are selected together. **Invert selection**, **align** (left, centre, right, top, middle, bottom) and **distribute** (equal gaps) are in the selector's arrange popover.
 - **Flip the selection** horizontally or vertically (Ctrl+Shift+H, Ctrl+Alt+H, or the arrange button on the selector page). Text moves to its mirrored place but stays readable.
 - **Zoom to fit** the whole drawing (Ctrl+9) or the selection (Ctrl+8), from the canvas menu. Works with a rotated canvas.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).

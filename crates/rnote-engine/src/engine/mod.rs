@@ -177,6 +177,17 @@ impl EngineTaskReceiver {
     }
 }
 
+/// What selected strokes are aligned with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Alignment {
+    Left,
+    HorizontalCenter,
+    Right,
+    Top,
+    VerticalCenter,
+    Bottom,
+}
+
 /// The engine.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(default, rename = "engine")]
@@ -990,6 +1001,151 @@ impl Engine {
         widget_flags.store_modified = true;
         widget_flags.redraw = true;
         widget_flags
+    }
+
+    /// Finishes a change of the positions of selected strokes.
+    fn selection_moved(&mut self) -> WidgetFlags {
+        let mut widget_flags = self.current_pen_update_state()
+            | self.doc_resize_autoexpand()
+            | self.record(Instant::now())
+            | self.update_content_rendering_current_viewport();
+        widget_flags.store_modified = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
+    /// Groups the selected strokes: from then on, selecting one of them selects all.
+    pub fn group_selection(&mut self) -> WidgetFlags {
+        let keys = self.store.selection_keys_as_rendered();
+        if !self.store.group_strokes(&keys) {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = self.record(Instant::now());
+        widget_flags.store_modified = true;
+        widget_flags
+    }
+
+    /// Dissolves the groups of the selected strokes.
+    pub fn ungroup_selection(&mut self) -> WidgetFlags {
+        let keys = self.store.selection_keys_as_rendered();
+        if !self.store.ungroup_strokes(&keys) {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = self.record(Instant::now());
+        widget_flags.store_modified = true;
+        widget_flags
+    }
+
+    /// Whether any of the selected strokes is in a group.
+    pub fn selection_has_group(&self) -> bool {
+        self.store
+            .selection_keys_as_rendered()
+            .into_iter()
+            .any(|key| self.store.group_of(key) != 0)
+    }
+
+    /// Selects what is not selected, and deselects what is.
+    pub fn invert_selection(&mut self) -> WidgetFlags {
+        // Switching to the selector can change the selection, so it is read first.
+        let selected = self.store.selection_keys_as_rendered();
+        let widget_flags = self.change_pen_style(PenStyle::Selector);
+        let others: Vec<StrokeKey> = self
+            .store
+            .stroke_keys_as_rendered()
+            .into_iter()
+            .filter(|key| !selected.contains(key))
+            .collect();
+        self.store.set_selected_keys(&selected, false);
+        self.store.set_selected_keys(&others, true);
+        widget_flags
+            | self.current_pen_update_state()
+            | self.doc_resize_autoexpand()
+            | self.record(Instant::now())
+            | self.update_rendering_current_viewport()
+    }
+
+    /// The selected strokes as the units that are moved together (groups stay together), with their bounds.
+    fn selection_units(&self) -> Vec<(Vec<StrokeKey>, Aabb)> {
+        self.store
+            .group_units(&self.store.selection_keys_as_rendered())
+            .into_iter()
+            .filter_map(|unit| {
+                let bounds = self.store.bounds_for_strokes(&unit)?;
+                Some((unit, bounds))
+            })
+            .collect()
+    }
+
+    /// Aligns the selected strokes with an edge or the centre of the selection. Groups are moved as a whole.
+    pub fn align_selection(&mut self, alignment: Alignment) -> WidgetFlags {
+        let units = self.selection_units();
+        let Some(all) = self.store.selection_bounds() else {
+            return WidgetFlags::default();
+        };
+        if units.len() < 2 {
+            return WidgetFlags::default();
+        }
+        let mut moved = false;
+        for (keys, bounds) in units {
+            let offset = match alignment {
+                Alignment::Left => Vector2::new(all.mins.x - bounds.mins.x, 0.0),
+                Alignment::HorizontalCenter => {
+                    Vector2::new(all.center().x - bounds.center().x, 0.0)
+                }
+                Alignment::Right => Vector2::new(all.maxs.x - bounds.maxs.x, 0.0),
+                Alignment::Top => Vector2::new(0.0, all.mins.y - bounds.mins.y),
+                Alignment::VerticalCenter => Vector2::new(0.0, all.center().y - bounds.center().y),
+                Alignment::Bottom => Vector2::new(0.0, all.maxs.y - bounds.maxs.y),
+            };
+            if offset != Vector2::ZERO {
+                self.store.translate_strokes(&keys, offset);
+                self.store.translate_strokes_images(&keys, offset);
+                moved = true;
+            }
+        }
+        if moved {
+            self.selection_moved()
+        } else {
+            WidgetFlags::default()
+        }
+    }
+
+    /// Spreads the selected strokes out so that the gaps between them are equal. The outermost ones stay in place.
+    pub fn distribute_selection(&mut self, horizontal: bool) -> WidgetFlags {
+        let axis = |v: Vector2| if horizontal { v.x } else { v.y };
+        let mut units = self.selection_units();
+        if units.len() < 3 {
+            return WidgetFlags::default();
+        }
+        units.sort_by(|a, b| axis(a.1.center()).total_cmp(&axis(b.1.center())));
+        let start = axis(units[0].1.mins);
+        let end = units
+            .iter()
+            .map(|(_, bounds)| axis(bounds.maxs))
+            .fold(f64::NEG_INFINITY, f64::max);
+        let sizes: f64 = units.iter().map(|(_, b)| axis(b.maxs) - axis(b.mins)).sum();
+        let gap = (end - start - sizes) / (units.len() - 1) as f64;
+        let mut pos = start;
+        let mut moved = false;
+        for (keys, bounds) in units {
+            let delta = pos - axis(bounds.mins);
+            if delta.abs() > 1e-9 {
+                let offset = if horizontal {
+                    Vector2::new(delta, 0.0)
+                } else {
+                    Vector2::new(0.0, delta)
+                };
+                self.store.translate_strokes(&keys, offset);
+                self.store.translate_strokes_images(&keys, offset);
+                moved = true;
+            }
+            pos += axis(bounds.maxs) - axis(bounds.mins) + gap;
+        }
+        if moved {
+            self.selection_moved()
+        } else {
+            WidgetFlags::default()
+        }
     }
 
     /// The part of the view that content is fitted into, the rest is left as a margin around it.

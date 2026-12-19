@@ -122,6 +122,54 @@ impl RnAppWindow {
             self.add_action(&action);
         }
         // Mirroring the selection
+        // Grouping, inverting, aligning and distributing the selection
+        {
+            use rnote_engine::engine::Alignment;
+            type SelectionOp = fn(&mut rnote_engine::Engine) -> rnote_engine::WidgetFlags;
+            let ops: [(&str, SelectionOp); 11] = [
+                ("selection-group", |e| e.group_selection()),
+                ("selection-ungroup", |e| e.ungroup_selection()),
+                ("selection-invert", |e| e.invert_selection()),
+                ("selection-align-left", |e| {
+                    e.align_selection(Alignment::Left)
+                }),
+                ("selection-align-hcenter", |e| {
+                    e.align_selection(Alignment::HorizontalCenter)
+                }),
+                ("selection-align-right", |e| {
+                    e.align_selection(Alignment::Right)
+                }),
+                ("selection-align-top", |e| e.align_selection(Alignment::Top)),
+                ("selection-align-vcenter", |e| {
+                    e.align_selection(Alignment::VerticalCenter)
+                }),
+                ("selection-align-bottom", |e| {
+                    e.align_selection(Alignment::Bottom)
+                }),
+                ("selection-distribute-horizontal", |e| {
+                    e.distribute_selection(true)
+                }),
+                ("selection-distribute-vertical", |e| {
+                    e.distribute_selection(false)
+                }),
+            ];
+            for (name, op) in ops {
+                let action = gio::SimpleAction::new(name, None);
+                action.connect_activate(clone!(
+                    #[weak(rename_to=appwindow)]
+                    self,
+                    move |_, _| {
+                        let Some(canvas) = appwindow.active_tab_canvas() else {
+                            return;
+                        };
+                        let widget_flags = op(&mut canvas.engine_mut());
+                        appwindow.handle_widget_flags(widget_flags, &canvas);
+                    }
+                ));
+                self.add_action(&action);
+            }
+        }
+
         for (name, horizontal) in [
             ("selection-flip-horizontal", true),
             ("selection-flip-vertical", false),
@@ -1358,6 +1406,8 @@ impl RnAppWindow {
         app.set_accels_for_action("win.selection-forward", &["<Ctrl>bracketright"]);
         app.set_accels_for_action("win.selection-backward", &["<Ctrl>bracketleft"]);
         app.set_accels_for_action("win.selection-to-back", &["<Ctrl><Shift>bracketleft"]);
+        app.set_accels_for_action("win.selection-group", &["<Ctrl>g"]);
+        app.set_accels_for_action("win.selection-ungroup", &["<Ctrl><Shift>g"]);
         app.set_accels_for_action("win.selection-flip-horizontal", &["<Ctrl><Shift>h"]);
         app.set_accels_for_action("win.selection-flip-vertical", &["<Ctrl><Alt>h"]);
         app.set_accels_for_action("win.zoom-fit-content", &["<Ctrl>9", "<Ctrl>KP_9"]);

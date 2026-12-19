@@ -195,6 +195,122 @@
         </child>
         <child>
           <object class="GtkButton">
+            <property name="label" translatable="yes">_Group</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-group</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">_Ungroup</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-ungroup</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">_Invert Selection</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-invert</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSeparator" />
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Align Left</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-align-left</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Align Center</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-align-hcenter</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Align Right</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-align-right</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Align Top</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-align-top</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Align Middle</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-align-vcenter</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Align Bottom</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-align-bottom</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Distribute Horizontally</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-distribute-horizontal</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Distribute Vertically</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-distribute-vertical</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSeparator" />
+        </child>
+        <child>
+          <object class="GtkButton">
             <property name="label" translatable="yes">Flip _Horizontally</property>
             <property name="use-underline">true</property>
             <property name="action-name">win.selection-flip-horizontal</property>
