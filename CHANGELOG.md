@@ -12,6 +12,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Canvas rotation.** Rotate with two fingers together with pinch-zoom and pan; the rotation snaps to 0°/90°/180°/270° within 5°. Reset with *Reset Canvas Rotation* (Ctrl+Alt+0). Both rotation and snapping can be switched off in the canvas menu. The rotation is saved with the document view.
 - **Smoothness shortcuts**: Alt+] and Alt+[ change the brush smoothness in 10 % steps (increasing turns on Smoothed path modelling).
 - **Pen tilt and timing are recorded** with each stroke point (when the pen reports tilt) and saved in `.rnote` files. Nothing draws differently yet; this is the data stamp-style brushes will need.
+- **Stacking order**: bring the selection to the front, one step forward, one step backward or to the back (Ctrl+Shift+], Ctrl+], Ctrl+[, Ctrl+Shift+[, or the new button on the selector page). Undoable and saved with the document.
 - **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).
 - Unit tests for smoothing and the smoothed builder, and an engine-level brush integration test.
 - Engine tests for raw input, re-smoothing (including undo), eraser splitting, camera rotation and `.rnote` round trips.
@@ -19,6 +20,7 @@ Changes on top of upstream Rnote `8f2c599d`.
 - `scripts/win-env.sh`, for building the engine crates against MSYS2 UCRT64.
 
 ### Changed
+- Selecting or deselecting strokes no longer moves them on top of everything else. Upstream did this on every selection; the stacking order now only changes when you ask for it.
 - The background pattern is drawn with a single repeat node instead of one texture node per tile, is hidden once it is smaller than 6 px on screen, and its tile bitmap is capped at 2048 px.
 
 ### Fixed

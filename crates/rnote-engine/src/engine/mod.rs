@@ -22,8 +22,8 @@ use crate::Image;
 use crate::document::Layout;
 use crate::pens::PenMode;
 use crate::pens::{Pen, PenStyle};
-use crate::store::StrokeKey;
 use crate::store::render_comp::{self, RenderCompState};
+use crate::store::{StrokeKey, ZOrderChange};
 use crate::strokes::content::GeneratedContentImages;
 use crate::strokes::textstroke::{TextAttribute, TextStyle};
 use crate::{Camera, Document, PenHolder, StrokeStore};
@@ -818,6 +818,17 @@ impl Engine {
         self.store.update_geometry_for_strokes(&new_selected);
         self.current_pen_update_state()
             | self.doc_resize_autoexpand()
+            | self.record(Instant::now())
+            | self.update_rendering_current_viewport()
+    }
+
+    /// Changes the stacking order of the selected strokes within their layer.
+    pub fn change_selection_z_order(&mut self, change: ZOrderChange) -> WidgetFlags {
+        let selection_keys = self.store.selection_keys_as_rendered();
+        if !self.store.change_z_order(&selection_keys, change) {
+            return WidgetFlags::default();
+        }
+        self.current_pen_update_state()
             | self.record(Instant::now())
             | self.update_rendering_current_viewport()
     }

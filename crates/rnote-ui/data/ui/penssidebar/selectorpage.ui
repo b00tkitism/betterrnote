@@ -107,6 +107,17 @@
           </object>
         </child>
         <child>
+          <object class="GtkMenuButton" id="selection_arrange_menubutton">
+            <property name="tooltip_text" translatable="yes">Stacking Order of the Selection</property>
+            <property name="icon-name">selection-arrange-symbolic</property>
+            <property name="direction">left</property>
+            <property name="popover">selection_arrange_popover</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
           <object class="GtkButton" id="selection_duplicate_button">
             <property name="tooltip_text" translatable="yes">Duplicate Selection</property>
             <property name="action-name">win.selection-duplicate</property>
@@ -130,6 +141,58 @@
       </object>
     </child>
   </template>
+  <object class="GtkPopover" id="selection_arrange_popover">
+    <child>
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <property name="spacing">3</property>
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="margin-start">6</property>
+        <property name="margin-end">6</property>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Bring to _Front</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-to-front</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Bring For_ward</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-forward</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Send Back_ward</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-backward</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton">
+            <property name="label" translatable="yes">Send to _Back</property>
+            <property name="use-underline">true</property>
+            <property name="action-name">win.selection-to-back</property>
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
   <object class="GtkPopover" id="selection_smoothness_popover">
     <child>
       <object class="GtkBox">

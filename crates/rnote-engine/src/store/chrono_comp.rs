@@ -2,6 +2,7 @@
 use super::{StrokeKey, StrokeStore};
 use p2d::bounding_volume::Aabb;
 use rayon::slice::ParallelSliceMut;
+use rnote_compose::shapes::Shapeable;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -77,8 +78,118 @@ impl ChronoComponent {
     }
 }
 
+/// A change of the stacking order of strokes within their layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZOrderChange {
+    /// Above every other stroke of the layer.
+    ToFront,
+    /// One step up: above the next stroke that overlaps them (or the next stroke, when none overlaps).
+    Forward,
+    /// One step down: below the previous stroke that overlaps them (or the previous stroke, when none overlaps).
+    Backward,
+    /// Below every other stroke of the layer.
+    ToBack,
+}
+
 /// Systems that are related to their chronological ordering.
 impl StrokeStore {
+    /// Changes the stacking order of the given strokes within their layers. Their relative order is kept.
+    ///
+    /// Returns true if the order changed. The rendering order is derived from it, no geometry changes.
+    pub(crate) fn change_z_order(&mut self, keys: &[StrokeKey], change: ZOrderChange) -> bool {
+        use p2d::bounding_volume::BoundingVolume;
+        use std::collections::HashSet;
+
+        let moving: HashSet<StrokeKey> = keys.iter().copied().collect();
+        let old_order = self.keys_sorted_chrono();
+        let mut new_order = Vec::with_capacity(old_order.len());
+
+        // The order is sorted by layer first, so every layer is a consecutive run.
+        let layer_of =
+            |store: &Self, key: StrokeKey| store.chrono_components.get(key).map(|c| c.layer);
+        let mut start = 0;
+        while start < old_order.len() {
+            let layer = layer_of(self, old_order[start]);
+            let end = start
+                + old_order[start..]
+                    .iter()
+                    .take_while(|&&k| layer_of(self, k) == layer)
+                    .count();
+            let group = &old_order[start..end];
+            start = end;
+
+            let (moved, others): (Vec<StrokeKey>, Vec<StrokeKey>) =
+                group.iter().partition(|k| moving.contains(k));
+            if moved.is_empty() || others.is_empty() {
+                new_order.extend_from_slice(group);
+                continue;
+            }
+            // Strokes that are not visible are no obstacle to step over.
+            let moved_bounds = moved
+                .iter()
+                .filter_map(|&k| self.stroke_components.get(k).map(|s| s.bounds()))
+                .reduce(|a, b| a.merged(&b));
+            let overlaps = |key: StrokeKey| -> bool {
+                !self.trashed(key).unwrap_or(false)
+                    && moved_bounds.is_some_and(|bounds| {
+                        self.stroke_components
+                            .get(key)
+                            .is_some_and(|s| s.bounds().intersects(&bounds))
+                    })
+            };
+            let position = |key: StrokeKey| group.iter().position(|&k| k == key).unwrap();
+
+            // The number of other strokes that end up below the moved ones.
+            let n_below = match change {
+                ZOrderChange::ToFront => others.len(),
+                ZOrderChange::ToBack => 0,
+                ZOrderChange::Forward => {
+                    let highest = moved.iter().map(|&k| position(k)).max().unwrap();
+                    let above = others.iter().filter(|&&k| position(k) > highest);
+                    let target = above
+                        .clone()
+                        .find(|&&k| overlaps(k))
+                        .or_else(|| above.clone().next());
+                    match target {
+                        Some(&target) => others.iter().position(|&k| k == target).unwrap() + 1,
+                        // Already on top: only gather them there.
+                        None => others.len(),
+                    }
+                }
+                ZOrderChange::Backward => {
+                    let lowest = moved.iter().map(|&k| position(k)).min().unwrap();
+                    let below = others.iter().rev().filter(|&&k| position(k) < lowest);
+                    let target = below
+                        .clone()
+                        .find(|&&k| overlaps(k))
+                        .or_else(|| below.clone().next());
+                    match target {
+                        Some(&target) => others.iter().position(|&k| k == target).unwrap(),
+                        None => 0,
+                    }
+                }
+            };
+            new_order.extend_from_slice(&others[..n_below]);
+            new_order.extend_from_slice(&moved);
+            new_order.extend_from_slice(&others[n_below..]);
+        }
+
+        if new_order == old_order {
+            return false;
+        }
+        let chrono_components = Arc::make_mut(&mut self.chrono_components);
+        for (i, &key) in new_order.iter().enumerate() {
+            let t = i as u32 + 1;
+            if let Some(chrono_comp) = chrono_components.get_mut(key)
+                && chrono_comp.t != t
+            {
+                Arc::make_mut(chrono_comp).t = t;
+            }
+        }
+        self.chrono_counter = new_order.len() as u32;
+        true
+    }
+
     pub(crate) fn update_chrono_to_last(&mut self, key: StrokeKey) {
         if let Some(chrono_comp) = Arc::make_mut(&mut self.chrono_components).get_mut(key) {
             self.chrono_counter += 1;

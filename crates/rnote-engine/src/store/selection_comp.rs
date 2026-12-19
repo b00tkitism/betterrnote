@@ -51,9 +51,9 @@ impl StrokeStore {
             .get_mut(key)
             .map(Arc::make_mut)
         {
+            // Selecting does not change the stacking order. It is only changed explicitly,
+            // see `StrokeStore::change_z_order()`.
             selection_comp.selected = selected;
-
-            self.update_chrono_to_last(key);
         }
     }
 

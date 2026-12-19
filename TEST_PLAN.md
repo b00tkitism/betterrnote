@@ -23,6 +23,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Element sample data | `rnote-compose/src/penpath/element.rs` | 7 | element stays 32 bytes; tilt/time absent by default and not written; serde round trip; older elements load; clamping; tilt rotates with the element; speed |
 | Engine: history and files | `rnote-engine/src/tests/history_and_files.rs` | 7 | tilt and time recorded for the Simple and Smoothed builders and kept through save/load; undo/redo restores every step; a new action discards redo; trashing a selection is undoable; `.rnote` round trip; empty, garbage, truncated and bit-flipped files are rejected or loaded without a panic; the six upstream sample files (v0.5.5 to v0.15.0) load, re-save within 0.2 units and are stable on a second save |
 | Engine: benchmarks | `rnote-engine/src/tests/bench.rs` | 4 (ignored) | see PERFORMANCE.md |
+| Engine: stacking order | `rnote-engine/src/tests/z_order.rs` | 7 | drawing order; to front/back; several strokes keep their relative order; forward/backward step over overlapping strokes; step without overlap; undo/redo and save/load; nothing selected |
 | Engine: camera rotation | `rnote-engine/src/tests/camera_rotation.rs` | 3 | rotation about a pivot keeps it fixed; snapping; rotation survives an `.rnote` round trip |
 
 ## Planned categories (from the specification)

@@ -126,7 +126,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | TRF-002 | Copy / cut / paste / duplicate | IMPLEMENTED (upstream) | `engine/strokecontent.rs` | paste-in-place | P0 | |
 | TRF-003 | Flip H/V | NOT_STARTED | — | | P1 | |
 | TRF-004 | Numeric transform entry, skew | NOT_STARTED | — | | P2 | |
-| TRF-005 | Z-order (front/back/forward/backward) | NOT_STARTED | chrono order only | modify `ChronoComponent.t` | P1 | Undoable, persists |
+| TRF-005 | Z-order (front/back/forward/backward) | TESTED | **new**: `StrokeStore::change_z_order` + `Engine::change_selection_z_order` (within the stroke's layer, relative order of several strokes kept, one step goes over the next *overlapping* stroke), actions `win.selection-to-front/forward/backward/to-back` (Ctrl+Shift+] / Ctrl+] / Ctrl+[ / Ctrl+Shift+[), "Stacking Order" popover on the selector page. Selecting a stroke no longer moves it to the top (upstream did that on every select/deselect) | buttons and shortcuts not tried by hand | P1 | Undoable, persists |
 | TRF-006 | Align / distribute | NOT_STARTED | — | | P2 | |
 | TRF-007 | Group / ungroup | NOT_STARTED | — | | P2 | |
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 56 (21 compose, 35 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 63 (21 compose, 42 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -247,7 +247,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Brushes | 7 | 3 | 2 | 43 % |
 | Smoothing | 7 | 6 | 0 | 86 % |
 | Selection | 5 | 2 | 0 | 40 % |
-| Transformations | 7 | 2 | 0 | 29 % |
+| Transformations | 7 | 3 | 0 | 43 % |
 | Nudge/Slice/Eraser/Masks | 5 | 1 | 1 | 20 % |
 | Layers | 4 | 0 | 1 | 0 % |
 | Precision | 8 | 3 | 1 | 38 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **52** | **30** | **42 %** |
+| **All** | **124** | **53** | **30** | **43 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

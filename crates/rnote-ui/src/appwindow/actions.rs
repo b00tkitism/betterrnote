@@ -16,6 +16,7 @@ use rnote_engine::document::format::MeasureUnit;
 use rnote_engine::engine::StrokeContent;
 use rnote_engine::ext::GraphenePointExt;
 use rnote_engine::pens::PenStyle;
+use rnote_engine::store::ZOrderChange;
 use rnote_engine::strokes::resize::{ImageSizeOption, Resize};
 use rnote_engine::strokes::textstroke::TextAttribute;
 use rnote_engine::{Camera, Engine};
@@ -99,6 +100,27 @@ impl RnAppWindow {
         self.add_action(&action_selection_trash);
         let action_selection_duplicate = gio::SimpleAction::new("selection-duplicate", None);
         self.add_action(&action_selection_duplicate);
+        // Stacking order of the selection
+        for (name, change) in [
+            ("selection-to-front", ZOrderChange::ToFront),
+            ("selection-forward", ZOrderChange::Forward),
+            ("selection-backward", ZOrderChange::Backward),
+            ("selection-to-back", ZOrderChange::ToBack),
+        ] {
+            let action = gio::SimpleAction::new(name, None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let widget_flags = canvas.engine_mut().change_selection_z_order(change);
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                }
+            ));
+            self.add_action(&action);
+        }
         let action_selection_invert_color = gio::SimpleAction::new("selection-invert-color", None);
         self.add_action(&action_selection_invert_color);
         let action_selection_select_all = gio::SimpleAction::new("selection-select-all", None);
@@ -1280,6 +1302,10 @@ impl RnAppWindow {
         );
         app.set_accels_for_action("win.brush-smoothness-increase", &["<Alt>bracketright"]);
         app.set_accels_for_action("win.brush-smoothness-decrease", &["<Alt>bracketleft"]);
+        app.set_accels_for_action("win.selection-to-front", &["<Ctrl><Shift>bracketright"]);
+        app.set_accels_for_action("win.selection-forward", &["<Ctrl>bracketright"]);
+        app.set_accels_for_action("win.selection-backward", &["<Ctrl>bracketleft"]);
+        app.set_accels_for_action("win.selection-to-back", &["<Ctrl><Shift>bracketleft"]);
         app.set_accels_for_action("win.zoom-out", &["<Ctrl>minus", "<Ctrl>KP_Subtract"]);
         app.set_accels_for_action("win.import-file", &["<Ctrl><Shift>i"]);
         app.set_accels_for_action("win.undo", &["<Ctrl>z"]);
