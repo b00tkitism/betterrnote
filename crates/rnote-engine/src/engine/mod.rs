@@ -19,7 +19,7 @@ pub use strokecontent::{LayeredStroke, StrokeContent};
 
 // Imports
 use crate::Image;
-use crate::document::Layout;
+use crate::document::{Layout, SavedViewport};
 use crate::pens::PenMode;
 use crate::pens::{Pen, PenStyle};
 use crate::store::render_comp::{self, RenderCompState};
@@ -392,7 +392,23 @@ impl Engine {
 
     /// Records the current store state and saves it as a history entry.
     pub fn record(&mut self, now: Instant) -> WidgetFlags {
+        self.apply_history_limit();
         self.store.record(now)
+    }
+
+    /// Makes the history as long as the settings say.
+    fn apply_history_limit(&mut self) {
+        let limit = self.config.read().history_limit.clamp(
+            EngineConfig::HISTORY_LIMIT_MIN,
+            EngineConfig::HISTORY_LIMIT_MAX,
+        );
+        // The current state is held in the history as well.
+        self.store.set_history_max_len(limit + 1);
+    }
+
+    /// How many steps can be undone right now.
+    pub fn undo_steps(&self) -> usize {
+        self.store.undo_steps()
     }
 
     /// Update the state of the latest history entry with the current document state.
@@ -521,6 +537,8 @@ impl Engine {
         pen_mode: Option<PenMode>,
         now: Instant,
     ) -> (EventPropagation, WidgetFlags) {
+        // The pens record on their own.
+        self.apply_history_limit();
         self.penholder
             .handle_pen_event(event, pen_mode, now, &mut engine_view_mut!(self))
     }
@@ -1333,6 +1351,95 @@ impl Engine {
         } else {
             Camera::ZOOM_DEFAULT
         }
+    }
+
+    /// Saves the current view (position, zoom and rotation) with the document. Returns its index.
+    ///
+    /// Without a name it is called "View" with the next free number.
+    pub fn save_viewport(&mut self, name: Option<String>) -> (usize, WidgetFlags) {
+        let name = name
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| {
+                let taken = |n: usize| {
+                    self.document
+                        .viewports
+                        .iter()
+                        .any(|viewport| viewport.name == format!("View {n}"))
+                };
+                let n = (1..).find(|&n| !taken(n)).unwrap_or(1);
+                format!("View {n}")
+            });
+        let center = self.camera.viewport_center();
+        self.document.viewports.push(SavedViewport {
+            name,
+            center: [center.x, center.y],
+            zoom: self.camera.total_zoom() / self.camera.scale_factor(),
+            rotation: self.camera.rotation(),
+        });
+        let mut widget_flags = WidgetFlags::default();
+        widget_flags.store_modified = true;
+        (self.document.viewports.len() - 1, widget_flags)
+    }
+
+    /// The views that are saved with the document.
+    pub fn saved_viewports(&self) -> &[SavedViewport] {
+        &self.document.viewports
+    }
+
+    /// Shows a saved view again. Does nothing when there is none with this index.
+    pub fn go_to_viewport(&mut self, index: usize) -> WidgetFlags {
+        let Some(viewport) = self.document.viewports.get(index).cloned() else {
+            return WidgetFlags::default();
+        };
+        let zoom = if viewport.zoom.is_finite() && viewport.zoom > 0.0 {
+            viewport.zoom.clamp(Camera::ZOOM_MIN, Camera::ZOOM_MAX)
+        } else {
+            Camera::ZOOM_DEFAULT
+        };
+        let mut widget_flags = WidgetFlags::default();
+        if viewport.rotation.is_finite() {
+            widget_flags |= self.camera.set_rotation(viewport.rotation);
+        }
+        widget_flags |= self.zoom_w_timeout(zoom);
+        let center = Vector2::new(viewport.center[0], viewport.center[1]);
+        if center.x.is_finite() && center.y.is_finite() {
+            widget_flags |= self.camera.set_viewport_center(center);
+        }
+        widget_flags | self.doc_resize_autoexpand() | self.update_rendering_current_viewport()
+    }
+
+    /// Renames a saved view. Does nothing when there is none with this index, or the name is empty.
+    pub fn rename_viewport(&mut self, index: usize, name: &str) -> WidgetFlags {
+        let mut widget_flags = WidgetFlags::default();
+        let name = name.trim();
+        if let Some(viewport) = self.document.viewports.get_mut(index)
+            && !name.is_empty()
+        {
+            viewport.name = name.to_string();
+            widget_flags.store_modified = true;
+        }
+        widget_flags
+    }
+
+    /// Removes a saved view. Does nothing when there is none with this index.
+    pub fn remove_viewport(&mut self, index: usize) -> WidgetFlags {
+        let mut widget_flags = WidgetFlags::default();
+        if index < self.document.viewports.len() {
+            self.document.viewports.remove(index);
+            widget_flags.store_modified = true;
+        }
+        widget_flags
+    }
+
+    /// Removes all saved views.
+    pub fn clear_viewports(&mut self) -> WidgetFlags {
+        let mut widget_flags = WidgetFlags::default();
+        if !self.document.viewports.is_empty() {
+            self.document.viewports.clear();
+            widget_flags.store_modified = true;
+        }
+        widget_flags
     }
 
     /// The bounds of all visible strokes.

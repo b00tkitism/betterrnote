@@ -219,6 +219,88 @@ impl RnAppWindow {
             ));
             self.add_action(&action);
         }
+        // Saved views of the canvas
+        {
+            let refresh = |appwindow: &RnAppWindow| {
+                let names: Vec<String> = appwindow
+                    .active_tab_canvas()
+                    .map(|canvas| {
+                        canvas
+                            .engine_ref()
+                            .saved_viewports()
+                            .iter()
+                            .map(|viewport| viewport.name.clone())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                appwindow
+                    .main_header()
+                    .canvasmenu()
+                    .refresh_saved_views(&names);
+            };
+
+            let action = gio::SimpleAction::new("save-view", None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let (_, widget_flags) = canvas.engine_mut().save_viewport(None);
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                    refresh(&appwindow);
+                }
+            ));
+            self.add_action(&action);
+
+            let action = gio::SimpleAction::new("clear-views", None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let widget_flags = canvas.engine_mut().clear_viewports();
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                    refresh(&appwindow);
+                }
+            ));
+            self.add_action(&action);
+
+            let action = gio::SimpleAction::new("go-to-view", Some(&i32::static_variant_type()));
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, parameter| {
+                    let Some(index) = parameter.and_then(|p| p.get::<i32>()) else {
+                        return;
+                    };
+                    let Some(wrapper) = appwindow.active_tab_wrapper() else {
+                        return;
+                    };
+                    let canvas = wrapper.canvas();
+                    // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/187
+                    wrapper.workaround_cancel_kinetic_scrolling_for_zoom();
+                    let widget_flags = canvas
+                        .engine_mut()
+                        .go_to_viewport(usize::try_from(index).unwrap_or(usize::MAX));
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                }
+            ));
+            self.add_action(&action);
+
+            // The views belong to the document of the tab: listed anew whenever the menu opens.
+            self.main_header()
+                .canvasmenu()
+                .popovermenu()
+                .connect_show(clone!(
+                    #[weak(rename_to=appwindow)]
+                    self,
+                    move |_| refresh(&appwindow)
+                ));
+        }
         // Zoom to fit the whole drawing, or the selection
         for (name, selection) in [("zoom-fit-content", false), ("zoom-fit-selection", true)] {
             let action = gio::SimpleAction::new(name, None);

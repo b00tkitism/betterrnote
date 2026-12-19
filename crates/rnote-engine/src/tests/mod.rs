@@ -8,6 +8,7 @@ mod history_and_files;
 mod layers;
 mod measurements;
 mod nudge;
+mod saved_views_and_history_limit;
 mod selection_groups;
 mod selection_properties;
 mod shape_recognition;

@@ -99,6 +99,9 @@ pub struct StrokeStore {
     /// The index of the current live document in the history stack.
     #[serde(skip)]
     live_index: usize,
+    /// The most states the history holds: one more than the number of steps that can be undone.
+    #[serde(skip)]
+    history_max_len: usize,
     /// An rtree backed by the slotmap store, for faster spatial queries.
     ///
     /// Needs to be updated with `update_with_key()` when strokes changed their geometry or position!
@@ -118,6 +121,7 @@ impl Default for StrokeStore {
             // Start off with state in the history
             history: VecDeque::from(vec![HistoryEntry::default()]),
             live_index: 0,
+            history_max_len: Self::HISTORY_MAX_LEN,
 
             key_tree: KeyTree::default(),
 
@@ -128,8 +132,20 @@ impl Default for StrokeStore {
 }
 
 impl StrokeStore {
-    /// Max length of the history.
+    /// Default max length of the history.
     pub(crate) const HISTORY_MAX_LEN: usize = 100;
+
+    /// Sets how many states the history holds at most. Older states are dropped right away.
+    pub(crate) fn set_history_max_len(&mut self, max_len: usize) {
+        // The current state and one to go back to, at least.
+        self.history_max_len = max_len.max(2);
+        // States that could be redone are kept as long as there is room: the oldest go first.
+        while self.history.len() > self.history_max_len && self.live_index > 0 {
+            self.history.pop_front();
+            self.live_index -= 1;
+        }
+        self.history.truncate(self.history_max_len);
+    }
 
     /// Import from a engine snapshot. A loaded strokes store should always be imported with this method.
     ///
@@ -229,7 +245,7 @@ impl StrokeStore {
             self.live_index += 1;
 
             // truncate history if necessary
-            while self.history.len() > Self::HISTORY_MAX_LEN {
+            while self.history.len() > self.history_max_len.max(2) {
                 self.history.pop_front();
                 self.live_index -= 1;
             }
@@ -308,6 +324,11 @@ impl StrokeStore {
         widget_flags.store_modified = true;
 
         widget_flags
+    }
+
+    /// How many steps can be undone right now.
+    pub(crate) fn undo_steps(&self) -> usize {
+        self.live_index
     }
 
     pub(crate) fn can_undo(&self) -> bool {

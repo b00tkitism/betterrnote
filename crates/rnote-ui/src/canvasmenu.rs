@@ -19,6 +19,8 @@ mod imp {
         #[template_child]
         pub(crate) menu_model: TemplateChild<gio::MenuModel>,
         #[template_child]
+        pub(crate) views_section: TemplateChild<gio::Menu>,
+        #[template_child]
         pub(crate) zoom_in_button: TemplateChild<Button>,
         #[template_child]
         pub(crate) zoom_out_button: TemplateChild<Button>,
@@ -101,6 +103,15 @@ impl RnCanvasMenu {
         self.imp()
             .zoom_reset_button
             .set_label(format!("{:.0}%", (100.0 * Camera::ZOOM_DEFAULT).round()).as_str());
+    }
+
+    /// Lists the saved views of the document in the menu.
+    pub(crate) fn refresh_saved_views(&self, names: &[String]) {
+        let section = self.imp().views_section.get();
+        section.remove_all();
+        for (index, name) in names.iter().enumerate() {
+            section.append(Some(name), Some(&format!("win.go-to-view({index})")));
+        }
     }
 
     pub(crate) fn refresh_zoom_reset_label(&self, zoom: f64) {

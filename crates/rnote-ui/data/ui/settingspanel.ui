@@ -54,6 +54,23 @@
                       </object>
                     </child>
                     <child>
+                      <object class="AdwSpinRow" id="general_history_limit_row">
+                        <property name="title" translatable="yes">Undo Steps</property>
+                        <property name="subtitle" translatable="yes">How many steps can be undone. More steps need more memory</property>
+                        <property name="digits">0</property>
+                        <property name="numeric">true</property>
+                        <property name="adjustment">
+                          <object class="GtkAdjustment">
+                            <property name="lower">10</property>
+                            <property name="upper">1000</property>
+                            <property name="step-increment">10</property>
+                            <property name="page-increment">100</property>
+                            <property name="value">99</property>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child>
                       <object class="AdwSwitchRow" id="general_show_scrollbars_row">
                         <property name="title" translatable="yes">Show Scrollbars</property>
                         <property name="subtitle" translatable="yes">Set whether the scrollbars on the canvas are shown</property>

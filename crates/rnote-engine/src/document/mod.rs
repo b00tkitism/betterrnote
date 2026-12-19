@@ -37,6 +37,38 @@ pub struct Document {
     /// The shape guide that brush strokes are drawn along, if one is shown.
     #[serde(rename = "guide")]
     pub guide: Option<crate::guide::Guide>,
+    /// Views of the canvas that were saved to come back to.
+    #[serde(rename = "viewports", skip_serializing_if = "Vec::is_empty")]
+    pub viewports: Vec<SavedViewport>,
+}
+
+/// A view of the canvas that is saved with the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename = "saved_viewport")]
+pub struct SavedViewport {
+    /// The name it is listed with.
+    #[serde(rename = "name")]
+    pub name: String,
+    /// The position on the document that is in the middle of the view.
+    #[serde(rename = "center")]
+    pub center: [f64; 2],
+    /// The zoom.
+    #[serde(rename = "zoom")]
+    pub zoom: f64,
+    /// The rotation of the canvas, in radians.
+    #[serde(rename = "rotation")]
+    pub rotation: f64,
+}
+
+impl Default for SavedViewport {
+    fn default() -> Self {
+        Self {
+            name: String::from("View"),
+            center: [0.0, 0.0],
+            zoom: Camera::ZOOM_DEFAULT,
+            rotation: 0.0,
+        }
+    }
 }
 
 impl Default for Document {
@@ -48,6 +80,7 @@ impl Default for Document {
             width: Format::default().width(),
             height: Format::default().height(),
             guide: None,
+            viewports: Vec::new(),
         }
     }
 }

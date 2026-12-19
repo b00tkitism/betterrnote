@@ -22,6 +22,7 @@ use rnote_engine::WidgetFlags;
 use rnote_engine::document::Layout;
 use rnote_engine::document::background::PatternStyle;
 use rnote_engine::document::format::{self, Format, PredefinedFormat};
+use rnote_engine::engine::EngineConfig;
 use rnote_engine::ext::GdkRGBAExt;
 use rnote_engine::pens::PenMode;
 use std::cell::RefCell;
@@ -41,6 +42,8 @@ mod imp {
         pub(crate) general_autosave_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub(crate) general_autosave_interval_secs_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
+        pub(crate) general_history_limit_row: TemplateChild<adw::SpinRow>,
         #[template_child]
         pub(crate) general_show_scrollbars_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
@@ -429,6 +432,9 @@ impl RnSettingsPanel {
 
         let optimize_epd = appwindow.engine_config().read().optimize_epd;
         imp.general_optimize_epd_row.set_active(optimize_epd);
+        let history_limit = appwindow.engine_config().read().history_limit;
+        imp.general_history_limit_row
+            .set_value(history_limit as f64);
 
         if let Some(canvas) = canvas {
             let format_border_color = canvas.engine_ref().document.config.format.border_color;
@@ -620,6 +626,21 @@ impl RnSettingsPanel {
             )
             .sync_create()
             .build();
+
+        imp.general_history_limit_row.connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                let limit = row.value().round().clamp(
+                    EngineConfig::HISTORY_LIMIT_MIN as f64,
+                    EngineConfig::HISTORY_LIMIT_MAX as f64,
+                ) as usize;
+                // Only when it differs: showing the setting must not mark it as changed.
+                if appwindow.engine_config().read().history_limit != limit {
+                    appwindow.engine_config().write().history_limit = limit;
+                }
+            }
+        ));
 
         imp.general_optimize_epd_row.connect_active_notify(clone!(
             #[weak]

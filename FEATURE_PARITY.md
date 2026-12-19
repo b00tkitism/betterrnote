@@ -28,7 +28,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | CAN-007 | Two-finger rotation, combined pan+zoom+rotate | IMPLEMENTED | **new**: `GestureRotate` grouped with `GestureZoom` in `canvaswrapper.rs`; one handler pins the document point under the starting centroid to the current centroid while zoom and angle follow the fingers (like the reference `CanvasPinchGesture` update, which sets translation, rotation and scale together and uses a constant rotation when rotation is disabled). Setting `canvas-rotation` turns rotation off | not tested on a touch device (none available) | P0 | Simultaneous pan/zoom/rotate about gesture centroid |
 | CAN-008 | Reset rotation / reset zoom | IMPLEMENTED | `zoom-reset`; **new** `win.reset-canvas-rotation` (Ctrl+Alt+0, canvas menu); rotation snapping to multiples of 90° at the end of a pinch when within 5° (setting `canvas-rotation-snap`, cf. the reference `canvasRotationSnapEnabled`; the reference threshold was not found, 5° is our choice) | — | P1 | Actions reset camera state, undo not affected |
 | CAN-009 | Fit drawing / selection / artboard to viewport | PARTIAL | `zoom-fit-width`, plus zoom to fit the drawing (Ctrl+9) and the selection (Ctrl+8), rotation-aware with a 10 % margin (reference: `ZoomToFit`, `ZoomToSelection`). Engine-tested; menu entries not tried by hand | artboard (needs artboards) | P1 | Bounds fill viewport with margin |
-| CAN-010 | Saved viewports / bookmarks | NOT_STARTED | camera saved per document only | named bookmarks in document | P2 | Bookmarks persist in file, restore exact camera |
+| CAN-010 | Saved viewports / bookmarks | TESTED | `Document::viewports` (`SavedViewport`: name, centre, zoom, rotation; saved with the file), `Engine::{save_viewport, go_to_viewport, rename_viewport, remove_viewport, clear_viewports}`; canvas menu → Saved Views (save, go to, remove all). Not in the reference (its Bookmarks are saved tool slider values); own design. 3 tests; menu not tried by hand | renaming and removing a single view from the menu (engine has both) | P2 | Bookmarks persist in file, restore exact camera |
 | CAN-011 | Artboards (multiple, custom size, orientation) | PARTIAL | fixed-size pages (`Layout::FixedSize`) | artboard objects independent of layout, export per artboard | P1 | Create/resize/rotate artboards; export each |
 | CAN-012 | Canvas backgrounds, paper textures, transparent | PARTIAL | `document/background.rs` colour + pattern | paper textures (procedural), transparent export option exists | P2 | Choose colour/texture; export with/without |
 | CAN-013 | Fullscreen / distraction-free / presentation | PARTIAL | fullscreen action exists in UI | distraction-free hides all chrome; presentation mode | P2 | Toggle hides UI, canvas still usable |
@@ -221,7 +221,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | HIS-001 | Undo/redo (structural sharing) | IMPLEMENTED (upstream) | `store/mod.rs` `HistoryEntry`, `HISTORY_MAX_LEN=100` | history tests | P0 | |
-| HIS-002 | Configurable history limit | NOT_STARTED | constant | setting | P3 | |
+| HIS-002 | Configurable history limit | TESTED | `EngineConfig::history_limit` (10–1000 steps, default 99), applied before every recorded step; Settings → Undo Steps. Not in the reference. 2 tests; setting not tried by hand | — | P3 | |
 
 ## 19. Platforms, sync, performance, testing
 
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 189 (50 compose, 139 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 194 (50 compose, 144 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -240,7 +240,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 
 | Area | Rows | Done | Partial | % done |
 |---|---|---|---|---|
-| Canvas | 16 | 8 | 5 | 50 % |
+| Canvas | 16 | 9 | 5 | 56 % |
 | Rendering | 12 | 5 | 4 | 42 % |
 | Stroke model | 9 | 7 | 2 | 78 % |
 | Input | 12 | 7 | 4 | 58 % |
@@ -257,11 +257,11 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Library/Text/Images | 4 | 2 | 0 | 50 % |
 | Import/Export | 6 | 4 | 0 | 67 % |
 | Documents | 3 | 1 | 1 | 33 % |
-| Undo/redo | 2 | 1 | 0 | 50 % |
+| Undo/redo | 2 | 2 | 0 | 100 % |
 | Platforms | 3 | 2 | 0 | 67 % |
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **70** | **33** | **56 %** |
+| **All** | **124** | **72** | **33** | **58 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

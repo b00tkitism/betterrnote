@@ -23,6 +23,9 @@ pub struct EngineConfig {
     /// Whether positions also snap to the key points of strokes (ends, corners, centres), when snapping is enabled.
     #[serde(rename = "snap_key_points")]
     pub snap_key_points: bool,
+    /// How many steps can be undone.
+    #[serde(rename = "history_limit")]
+    pub history_limit: usize,
     #[serde(skip)]
     pub visual_debug: bool,
 }
@@ -38,6 +41,7 @@ impl Default for EngineConfig {
             snap_positions: false,
             // Only has an effect when snapping is enabled.
             snap_key_points: true,
+            history_limit: Self::HISTORY_LIMIT_DEFAULT,
             visual_debug: false,
         }
     }
@@ -76,6 +80,16 @@ impl EngineConfigShared {
         write.optimize_epd = config.optimize_epd;
         write.snap_positions = config.snap_positions;
         write.snap_key_points = config.snap_key_points;
+        write.history_limit = config.history_limit;
         write.visual_debug = config.visual_debug;
     }
+}
+
+impl EngineConfig {
+    /// The fewest steps that can be undone.
+    pub const HISTORY_LIMIT_MIN: usize = 10;
+    /// The most steps that can be undone.
+    pub const HISTORY_LIMIT_MAX: usize = 1000;
+    /// The steps that can be undone unless set otherwise.
+    pub const HISTORY_LIMIT_DEFAULT: usize = 99;
 }
