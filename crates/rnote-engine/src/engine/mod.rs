@@ -1070,6 +1070,58 @@ impl Engine {
             | self.update_content_rendering_current_viewport()
     }
 
+    /// Finishes a change of a property of the selection.
+    fn selection_property_changed(&mut self, changed: bool, coalesce: bool) -> WidgetFlags {
+        if !changed {
+            return WidgetFlags::default();
+        }
+        let mut widget_flags = WidgetFlags {
+            redraw: true,
+            store_modified: true,
+            ..Default::default()
+        };
+        widget_flags |= if coalesce {
+            self.update_latest_history_entry(Instant::now())
+        } else {
+            self.record(Instant::now())
+        };
+        widget_flags
+            | self.current_pen_update_state()
+            | self.update_content_rendering_current_viewport()
+    }
+
+    /// Sets the stroke width of the selected brush and shape strokes. The geometry is not changed.
+    ///
+    /// When `coalesce` is true, the change is merged into the latest history entry (e.g. while a slider is dragged).
+    pub fn change_selection_stroke_width(&mut self, width: f64, coalesce: bool) -> WidgetFlags {
+        let width = width.clamp(
+            crate::pens::pensconfig::BrushConfig::STROKE_WIDTH_MIN,
+            crate::pens::pensconfig::BrushConfig::STROKE_WIDTH_MAX,
+        );
+        let keys = self.store.selection_keys_as_rendered();
+        let changed = self.store.change_stroke_widths(&keys, width) > 0;
+        self.selection_property_changed(changed, coalesce)
+    }
+
+    /// The stroke width of the selection: the one of its first brush or shape stroke.
+    pub fn selection_stroke_width(&self) -> Option<f64> {
+        self.store
+            .stroke_width_of_strokes(&self.store.selection_keys_as_rendered())
+    }
+
+    /// Sets the opacity (0.0 to 1.0) of the colours of the selected strokes.
+    pub fn change_selection_opacity(&mut self, opacity: f64, coalesce: bool) -> WidgetFlags {
+        let keys = self.store.selection_keys_as_rendered();
+        let changed = self.store.change_stroke_opacities(&keys, opacity) > 0;
+        self.selection_property_changed(changed, coalesce)
+    }
+
+    /// The opacity of the selection: the one of its first stroke that has a colour.
+    pub fn selection_opacity(&self) -> Option<f64> {
+        self.store
+            .stroke_opacity_of_strokes(&self.store.selection_keys_as_rendered())
+    }
+
     /// The smoothness of the selected brush strokes, if any of them has retained raw input.
     pub fn selection_smoothness(&self) -> Option<f64> {
         self.store

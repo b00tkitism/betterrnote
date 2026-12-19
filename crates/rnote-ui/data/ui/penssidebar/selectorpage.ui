@@ -97,7 +97,7 @@
         </child>
         <child>
           <object class="GtkMenuButton" id="selection_smoothness_menubutton">
-            <property name="tooltip_text" translatable="yes">Smoothness of the Selected Strokes</property>
+            <property name="tooltip_text" translatable="yes">Width, Opacity and Smoothness of the Selected Strokes</property>
             <property name="icon-name">selection-smoothness-symbolic</property>
             <property name="direction">left</property>
             <property name="popover">selection_smoothness_popover</property>
@@ -225,6 +225,56 @@
         <property name="margin-bottom">6</property>
         <property name="margin-start">6</property>
         <property name="margin-end">6</property>
+        <child>
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">Width</property>
+            <property name="halign">start</property>
+            <style>
+              <class name="heading" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkScale" id="selection_width_scale">
+            <property name="width-request">220</property>
+            <property name="draw-value">true</property>
+            <property name="digits">1</property>
+            <property name="value-pos">right</property>
+            <property name="adjustment">
+              <object class="GtkAdjustment">
+                <property name="lower">0.1</property>
+                <property name="upper">100</property>
+                <property name="step-increment">0.1</property>
+                <property name="page-increment">10</property>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">Opacity</property>
+            <property name="halign">start</property>
+            <style>
+              <class name="heading" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkScale" id="selection_opacity_scale">
+            <property name="width-request">220</property>
+            <property name="draw-value">true</property>
+            <property name="digits">0</property>
+            <property name="value-pos">right</property>
+            <property name="adjustment">
+              <object class="GtkAdjustment">
+                <property name="lower">0</property>
+                <property name="upper">100</property>
+                <property name="step-increment">1</property>
+                <property name="page-increment">10</property>
+              </object>
+            </property>
+          </object>
+        </child>
         <child>
           <object class="GtkLabel">
             <property name="label" translatable="yes">Smoothness</property>

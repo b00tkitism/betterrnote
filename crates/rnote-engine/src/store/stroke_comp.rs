@@ -3,7 +3,7 @@ use super::StrokeKey;
 use super::chrono_comp::StrokeLayer;
 use super::render_comp::RenderCompState;
 use crate::engine::{LayeredStroke, StrokeContent};
-use crate::strokes::{Content, Stroke};
+use crate::strokes::{BrushStroke, Content, ShapeStroke, Stroke};
 use crate::{StrokeStore, WidgetFlags};
 use geo::intersects::Intersects;
 use geo::prelude::Contains;
@@ -332,6 +332,102 @@ impl StrokeStore {
             }
         }
         n_modified
+    }
+
+    /// Sets the stroke width of the brush and shape strokes among the given keys.
+    ///
+    /// Returns how many strokes were changed. They then need to update their rendering.
+    pub(crate) fn change_stroke_widths(&mut self, keys: &[StrokeKey], width: f64) -> usize {
+        if !(width.is_finite() && width > 0.0) {
+            return 0;
+        }
+        let mut changed = 0;
+        for &key in keys {
+            let Some(stroke) = self.get_stroke_mut(key) else {
+                continue;
+            };
+            let style = match stroke {
+                Stroke::BrushStroke(brushstroke) => &mut brushstroke.style,
+                Stroke::ShapeStroke(shapestroke) => &mut shapestroke.style,
+                _ => continue,
+            };
+            if style.stroke_width() == width {
+                continue;
+            }
+            style.set_stroke_width(width);
+            // The hitboxes and the bounds depend on the width.
+            self.update_geometry_for_stroke(key);
+            changed += 1;
+        }
+        changed
+    }
+
+    /// The stroke width of the first brush or shape stroke among the given keys.
+    pub(crate) fn stroke_width_of_strokes(&self, keys: &[StrokeKey]) -> Option<f64> {
+        keys.iter()
+            .find_map(|&key| match self.stroke_components.get(key)?.as_ref() {
+                Stroke::BrushStroke(brushstroke) => Some(brushstroke.style.stroke_width()),
+                Stroke::ShapeStroke(shapestroke) => Some(shapestroke.style.stroke_width()),
+                _ => None,
+            })
+    }
+
+    /// Sets the opacity of the stroke and fill colours of the brush, shape and text strokes among the given keys.
+    ///
+    /// Returns how many strokes were changed. They then need to update their rendering.
+    pub(crate) fn change_stroke_opacities(&mut self, keys: &[StrokeKey], opacity: f64) -> usize {
+        if !opacity.is_finite() {
+            return 0;
+        }
+        let opacity = opacity.clamp(0.0, 1.0);
+        let mut changed = 0;
+        for &key in keys {
+            let Some(stroke) = self.get_stroke_mut(key) else {
+                continue;
+            };
+            let mut stroke_changed = false;
+            match stroke {
+                Stroke::BrushStroke(BrushStroke { style, .. })
+                | Stroke::ShapeStroke(ShapeStroke { style, .. }) => {
+                    if let Some(mut color) = style.stroke_color().filter(|c| c.a != opacity) {
+                        color.a = opacity;
+                        style.set_stroke_color(color);
+                        stroke_changed = true;
+                    }
+                    // A fill that is fully transparent means "no fill" and stays that way.
+                    if let Some(mut color) =
+                        style.fill_color().filter(|c| c.a != opacity && c.a > 0.0)
+                    {
+                        color.a = opacity;
+                        style.set_fill_color(color);
+                        stroke_changed = true;
+                    }
+                }
+                Stroke::TextStroke(textstroke) if textstroke.text_style.color.a != opacity => {
+                    textstroke.text_style.color.a = opacity;
+                    stroke_changed = true;
+                }
+                _ => {}
+            }
+            if stroke_changed {
+                self.set_rendering_dirty(key);
+                changed += 1;
+            }
+        }
+        changed
+    }
+
+    /// The opacity of the stroke colour of the first brush, shape or text stroke among the given keys.
+    pub(crate) fn stroke_opacity_of_strokes(&self, keys: &[StrokeKey]) -> Option<f64> {
+        keys.iter()
+            .find_map(|&key| match self.stroke_components.get(key)?.as_ref() {
+                Stroke::BrushStroke(BrushStroke { style, .. })
+                | Stroke::ShapeStroke(ShapeStroke { style, .. }) => {
+                    style.stroke_color().map(|c| c.a)
+                }
+                Stroke::TextStroke(textstroke) => Some(textstroke.text_style.color.a),
+                _ => None,
+            })
     }
 
     /// The smoothness of the first of the given strokes that has retained raw input.

@@ -60,7 +60,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | STR-001 | Unique stroke ID, drawing order | IMPLEMENTED (upstream) | slotmap `StrokeKey`, `ChronoComponent` | stable persistent IDs across save/load | P1 | |
 | STR-002 | Original input samples retained | TESTED | **new**: `BrushStroke::raw_input: Option<RawInput>` (raw elements, smoothness, start zoom), set by the Smoothed builder, sliced by the eraser, transformed with the stroke; optional serde field, so older files load unchanged | timestamps (STR-003) | P0 | Raw input survives save/load; re-smoothing reproducible |
 | STR-003 | Tilt, azimuth, velocity, timestamps per sample | IMPLEMENTED | **new**: `Element` stores an optional tilt (x/y, −1..1) and the time since stroke start (ms), packed into 8 bytes (element is 32 bytes); `tilt()`, `azimuth()`, `time()`, `speed_to()`. The brush records the time; the UI reads GDK `Xtilt`/`Ytilt` (incl. motion history) and turns them into canvas directions when the view is rotated. Optional serde fields, older files load unchanged. Kept by the Simple, Curved and Smoothed builders and in the raw input | not checked with a real pen (none available); the Modeled builder drops it; nothing renders from tilt yet (needs stamp brushes, REN-010) | P1 | Values round-trip through file |
-| STR-004 | Post-drawing brush / colour / width / opacity change | PARTIAL | selection colour change exists | width/opacity/brush replacement on selection | P1 | Undoable, preserves geometry |
+| STR-004 | Post-drawing brush / colour / width / opacity change | PARTIAL | selection colour change (upstream); **new**: width and opacity of the selection (`Engine::change_selection_stroke_width`, `change_selection_opacity`), sliders in the selector popover, undoable, one drag is one undo step, path unchanged. 6 tests; sliders not tried by hand | replacing the brush type of existing strokes | P1 | Undoable, preserves geometry |
 | STR-005 | Post-drawing smoothing change | TESTED | **new**: `Engine::change_selection_smoothness` (undoable, slider drags coalesce into one history entry), selector popover with a smoothness slider | — | P1 | Changing smoothness on selection regenerates path from raw input |
 | STR-006 | Pressure curves (configurable) | PARTIAL | `PressureCurve` enum (6 fixed curves) | editable curve (reference `input-PressureFunction.h`) | P1 | |
 | STR-007 | Tapering, caps, joins | PARTIAL | `LineCap::{Straight, Rounded}` | taper start/end | P2 | |
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 120 (36 compose, 84 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 126 (36 compose, 90 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 

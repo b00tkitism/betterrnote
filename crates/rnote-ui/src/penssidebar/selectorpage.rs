@@ -28,6 +28,10 @@ mod imp {
         pub(crate) selection_smoothness_popover: TemplateChild<Popover>,
         #[template_child]
         pub(crate) selection_smoothness_scale: TemplateChild<Scale>,
+        #[template_child]
+        pub(crate) selection_width_scale: TemplateChild<Scale>,
+        #[template_child]
+        pub(crate) selection_opacity_scale: TemplateChild<Scale>,
         /// Set while the scale value is updated programmatically, so the change is not applied to the selection.
         pub(crate) smoothness_updating: Cell<bool>,
         /// The time of the last applied smoothness change, used to coalesce slider drags into one history entry.
@@ -190,6 +194,18 @@ impl RnSelectorPage {
                     .active_tab_canvas()
                     .and_then(|canvas| canvas.engine_ref().selection_smoothness());
                 imp.smoothness_updating.set(true);
+                let (width, opacity) = appwindow
+                    .active_tab_canvas()
+                    .map(|canvas| {
+                        let engine = canvas.engine_ref();
+                        (engine.selection_stroke_width(), engine.selection_opacity())
+                    })
+                    .unwrap_or((None, None));
+                imp.selection_width_scale.set_sensitive(width.is_some());
+                imp.selection_width_scale.set_value(width.unwrap_or(1.0));
+                imp.selection_opacity_scale.set_sensitive(opacity.is_some());
+                imp.selection_opacity_scale
+                    .set_value(opacity.unwrap_or(1.0) * 100.0);
                 imp.selection_smoothness_scale
                     .set_sensitive(smoothness.is_some());
                 imp.selection_smoothness_scale
@@ -222,6 +238,60 @@ impl RnSelectorPage {
                 let widget_flags = canvas
                     .engine_mut()
                     .change_selection_smoothness(scale.value() / 100.0, coalesce);
+                imp.smoothness_last_change.set(Some(now));
+                appwindow.handle_widget_flags(widget_flags, &canvas);
+            }
+        ));
+        imp.selection_width_scale.connect_value_changed(clone!(
+            #[weak(rename_to=selectorpage)]
+            self,
+            #[weak]
+            appwindow,
+            move |scale| {
+                /// Changes closer together than this are merged into a single history entry.
+                const COALESCE_INTERVAL: Duration = Duration::from_millis(1000);
+                let imp = selectorpage.imp();
+                if imp.smoothness_updating.get() {
+                    return;
+                }
+                let Some(canvas) = appwindow.active_tab_canvas() else {
+                    return;
+                };
+                let now = Instant::now();
+                let coalesce = imp
+                    .smoothness_last_change
+                    .get()
+                    .is_some_and(|last| now.duration_since(last) < COALESCE_INTERVAL);
+                let widget_flags = canvas
+                    .engine_mut()
+                    .change_selection_stroke_width(scale.value(), coalesce);
+                imp.smoothness_last_change.set(Some(now));
+                appwindow.handle_widget_flags(widget_flags, &canvas);
+            }
+        ));
+        imp.selection_opacity_scale.connect_value_changed(clone!(
+            #[weak(rename_to=selectorpage)]
+            self,
+            #[weak]
+            appwindow,
+            move |scale| {
+                /// Changes closer together than this are merged into a single history entry.
+                const COALESCE_INTERVAL: Duration = Duration::from_millis(1000);
+                let imp = selectorpage.imp();
+                if imp.smoothness_updating.get() {
+                    return;
+                }
+                let Some(canvas) = appwindow.active_tab_canvas() else {
+                    return;
+                };
+                let now = Instant::now();
+                let coalesce = imp
+                    .smoothness_last_change
+                    .get()
+                    .is_some_and(|last| now.duration_since(last) < COALESCE_INTERVAL);
+                let widget_flags = canvas
+                    .engine_mut()
+                    .change_selection_opacity(scale.value() / 100.0, coalesce);
                 imp.smoothness_last_change.set(Some(now));
                 appwindow.handle_widget_flags(widget_flags, &canvas);
             }
