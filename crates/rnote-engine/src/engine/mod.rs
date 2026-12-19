@@ -1003,6 +1003,35 @@ impl Engine {
         widget_flags
     }
 
+    /// Shows a shape guide of the kind in the middle of the view, or hides the guide with `None`.
+    ///
+    /// While a guide is shown, brush strokes are drawn along it. Choosing the kind that is already shown keeps the guide as it is.
+    pub fn set_guide(&mut self, kind: Option<crate::guide::GuideKind>) -> WidgetFlags {
+        use crate::guide::Guide;
+
+        let new_guide = match kind {
+            None => None,
+            Some(kind) => match self.document.guide {
+                Some(guide) if guide.kind() == kind => Some(guide),
+                _ => Some(Guide::new_in(kind, self.camera.viewport())),
+            },
+        };
+        if new_guide == self.document.guide {
+            return WidgetFlags::default();
+        }
+        self.document.guide = new_guide;
+        WidgetFlags {
+            redraw: true,
+            store_modified: true,
+            ..Default::default()
+        }
+    }
+
+    /// The kind of the shape guide that is shown, if any.
+    pub fn guide_kind(&self) -> Option<crate::guide::GuideKind> {
+        self.document.guide.map(|guide| guide.kind())
+    }
+
     /// Finishes a change of the positions of selected strokes.
     fn selection_moved(&mut self) -> WidgetFlags {
         let mut widget_flags = self.current_pen_update_state()

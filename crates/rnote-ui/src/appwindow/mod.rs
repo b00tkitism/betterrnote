@@ -74,6 +74,11 @@ impl RnAppWindow {
     }
 
     #[allow(unused)]
+    pub(crate) fn set_snap_key_points(&self, snap_key_points: bool) {
+        self.set_property("snap-key-points", snap_key_points.to_value());
+    }
+
+    #[allow(unused)]
     pub(crate) fn pen_style(&self) -> PenStyle {
         PenStyle::from_variant(&self.property::<glib::Variant>("pen-style")).unwrap()
     }
@@ -832,6 +837,7 @@ impl RnAppWindow {
             let pen_style = canvas.engine_ref().current_pen_style_w_override();
             let pen_sounds = canvas.engine_ref().pen_sounds();
             let snap_positions = self.engine_config().read().snap_positions;
+            let snap_key_points = self.engine_config().read().snap_key_points;
             let total_zoom = canvas.engine_ref().camera.total_zoom();
             let can_undo = canvas.engine_ref().can_undo();
             let can_redo = canvas.engine_ref().can_redo();
@@ -851,6 +857,7 @@ impl RnAppWindow {
             self.set_pen_style(pen_style);
             self.set_pen_sounds(pen_sounds);
             self.set_snap_positions(snap_positions);
+            self.set_snap_key_points(snap_key_points);
             self.set_visual_debug(visual_debug);
 
             // Current pen

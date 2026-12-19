@@ -34,6 +34,9 @@ pub struct Document {
     pub width: f64,
     #[serde(rename = "height", with = "rnote_compose::serialize::f64_dp3")]
     pub height: f64,
+    /// The shape guide that brush strokes are drawn along, if one is shown.
+    #[serde(rename = "guide")]
+    pub guide: Option<crate::guide::Guide>,
 }
 
 impl Default for Document {
@@ -44,6 +47,7 @@ impl Default for Document {
             y: 0.0,
             width: Format::default().width(),
             height: Format::default().height(),
+            guide: None,
         }
     }
 }

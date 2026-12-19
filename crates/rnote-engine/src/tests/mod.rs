@@ -3,6 +3,7 @@
 mod bench;
 mod camera_rotation;
 mod flip_and_fit;
+mod guides;
 mod history_and_files;
 mod layers;
 mod nudge;
@@ -11,4 +12,5 @@ mod selection_properties;
 mod shape_recognition;
 mod slice;
 mod smoothing;
+mod snapping;
 mod z_order;

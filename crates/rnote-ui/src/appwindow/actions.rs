@@ -122,6 +122,31 @@ impl RnAppWindow {
             self.add_action(&action);
         }
         // Mirroring the selection
+        // Shape guides
+        {
+            use rnote_engine::guide::GuideKind;
+            for (name, kind) in [
+                ("guide-line", Some(GuideKind::Line)),
+                ("guide-rectangle", Some(GuideKind::Rectangle)),
+                ("guide-ellipse", Some(GuideKind::Ellipse)),
+                ("guide-none", None),
+            ] {
+                let action = gio::SimpleAction::new(name, None);
+                action.connect_activate(clone!(
+                    #[weak(rename_to=appwindow)]
+                    self,
+                    move |_, _| {
+                        let Some(canvas) = appwindow.active_tab_canvas() else {
+                            return;
+                        };
+                        let widget_flags = canvas.engine_mut().set_guide(kind);
+                        appwindow.handle_widget_flags(widget_flags, &canvas);
+                    }
+                ));
+                self.add_action(&action);
+            }
+        }
+
         // Grouping, inverting, aligning and distributing the selection
         {
             use rnote_engine::engine::Alignment;
@@ -316,6 +341,9 @@ impl RnAppWindow {
         let action_snap_positions =
             gio::PropertyAction::new("snap-positions", self, "snap-positions");
         self.add_action(&action_snap_positions);
+        let action_snap_key_points =
+            gio::PropertyAction::new("snap-key-points", self, "snap-key-points");
+        self.add_action(&action_snap_key_points);
         let action_block_pinch_zoom =
             gio::PropertyAction::new("block-pinch-zoom", self, "block-pinch-zoom");
         self.add_action(&action_block_pinch_zoom);

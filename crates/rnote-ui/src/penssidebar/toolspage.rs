@@ -31,6 +31,8 @@ mod imp {
         #[template_child]
         pub(crate) toolstyle_colorpicker_toggle: TemplateChild<ToggleButton>,
         #[template_child]
+        pub(crate) toolstyle_guide_toggle: TemplateChild<ToggleButton>,
+        #[template_child]
         pub(crate) slice_size_menubutton: TemplateChild<MenuButton>,
         #[template_child]
         pub(crate) slice_size_scale: TemplateChild<gtk4::Scale>,
@@ -113,6 +115,8 @@ impl RnToolsPage {
             Some(ToolStyle::Slice)
         } else if imp.toolstyle_colorpicker_toggle.is_active() {
             Some(ToolStyle::ColorPicker)
+        } else if imp.toolstyle_guide_toggle.is_active() {
+            Some(ToolStyle::Guide)
         } else {
             None
         }
@@ -135,6 +139,7 @@ impl RnToolsPage {
             ToolStyle::Nudge => imp.toolstyle_nudge_toggle.set_active(true),
             ToolStyle::Slice => imp.toolstyle_slice_toggle.set_active(true),
             ToolStyle::ColorPicker => imp.toolstyle_colorpicker_toggle.set_active(true),
+            ToolStyle::Guide => imp.toolstyle_guide_toggle.set_active(true),
         }
     }
 
@@ -282,6 +287,27 @@ impl RnToolsPage {
                     .pens_config
                     .tools_config
                     .style = ToolStyle::ColorPicker;
+
+                if let Some(canvas) = appwindow.active_tab_canvas() {
+                    let widget_flags = canvas.engine_mut().reinstall_pen_current_style();
+                    canvas.emit_handle_widget_flags(widget_flags);
+                };
+            }
+        ));
+
+        imp.toolstyle_guide_toggle.connect_toggled(clone!(
+            #[weak]
+            appwindow,
+            move |toggle| {
+                if !toggle.is_active() {
+                    return;
+                }
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .tools_config
+                    .style = ToolStyle::Guide;
 
                 if let Some(canvas) = appwindow.active_tab_canvas() {
                     let widget_flags = canvas.engine_mut().reinstall_pen_current_style();

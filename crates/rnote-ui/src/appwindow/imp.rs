@@ -21,6 +21,7 @@ pub(crate) struct RnAppWindow {
     pub(crate) document_config_preset: RefCell<DocumentConfig>,
     pub(crate) pen_sounds: Cell<bool>,
     pub(crate) snap_positions: Cell<bool>,
+    pub(crate) snap_key_points: Cell<bool>,
     pub(crate) pen_style: Cell<PenStyle>,
     pub(crate) autosave: Cell<bool>,
     pub(crate) autosave_interval_secs: Cell<u32>,
@@ -65,6 +66,7 @@ impl Default for RnAppWindow {
             document_config_preset: RefCell::new(DocumentConfig::default()),
             pen_sounds: Cell::new(true),
             snap_positions: Cell::new(true),
+            snap_key_points: Cell::new(true),
             pen_style: Cell::new(PenStyle::default()),
             autosave: Cell::new(true),
             autosave_interval_secs: Cell::new(super::RnAppWindow::AUTOSAVE_INTERVAL_DEFAULT),
@@ -168,6 +170,9 @@ impl ObjectImpl for RnAppWindow {
                 glib::ParamSpecBoolean::builder("snap-positions")
                     .default_value(false)
                     .build(),
+                glib::ParamSpecBoolean::builder("snap-key-points")
+                    .default_value(true)
+                    .build(),
                 glib::ParamSpecVariant::builder("pen-style", &PenStyle::static_variant_type())
                     .default_value(Some(&PenStyle::default().to_variant()))
                     .build(),
@@ -224,6 +229,7 @@ impl ObjectImpl for RnAppWindow {
         match pspec.name() {
             "pen-sounds" => self.pen_sounds.get().to_value(),
             "snap-positions" => self.snap_positions.get().to_value(),
+            "snap-key-points" => self.snap_key_points.get().to_value(),
             "pen-style" => self.pen_style.get().to_variant().to_value(),
             "autosave" => self.autosave.get().to_value(),
             "autosave-interval-secs" => self.autosave_interval_secs.get().to_value(),
@@ -260,6 +266,12 @@ impl ObjectImpl for RnAppWindow {
                     value.get().expect("The value needs to be of type `bool`");
                 self.snap_positions.replace(snap_positions);
                 self.engine_config.write().snap_positions = snap_positions;
+            }
+            "snap-key-points" => {
+                let snap_key_points: bool =
+                    value.get().expect("The value needs to be of type `bool`");
+                self.snap_key_points.replace(snap_key_points);
+                self.engine_config.write().snap_key_points = snap_key_points;
             }
             "pen-style" => {
                 let pen_style = PenStyle::from_variant(

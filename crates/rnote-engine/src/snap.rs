@@ -29,3 +29,31 @@ impl SnapCorner {
         }
     }
 }
+
+/// How near a position must be to a key point to snap to it, in surface coordinates.
+pub const KEY_POINT_SNAP_DIST: f64 = 12.0;
+
+/// Snaps a position, depending on what is enabled in the config: to a key point of a stroke that is near
+/// (the ends of brush strokes, the ends, corners and centres of shapes, the corners of everything else),
+/// else to the grid of the document.
+///
+/// Strokes in `ignore` are not snapped to (for example the one that is being drawn).
+pub(crate) fn snap_position(
+    pos: Vector2,
+    document: &crate::Document,
+    store: &crate::StrokeStore,
+    camera: &crate::Camera,
+    config: &crate::engine::EngineConfig,
+    ignore: &[crate::store::StrokeKey],
+) -> Vector2 {
+    if !config.snap_positions {
+        return pos;
+    }
+    if config.snap_key_points
+        && let Some(key_point) =
+            store.key_point_near(pos, KEY_POINT_SNAP_DIST / camera.total_zoom(), ignore)
+    {
+        return key_point;
+    }
+    document.snap_position(pos, config)
+}

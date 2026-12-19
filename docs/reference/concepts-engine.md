@@ -111,6 +111,12 @@ Classes: `nudge::Tool`, `nudge::PullTool`, `nudge::PushTool`, `drawing::NudgeSet
 - Circle (`sub_1805DF910`): when the two radii are within 0.7–1.3 of each other, both become their mean. The outline is generated as 360 points. Rotation is snapped with steps of 1/18 and 1/24 turn (details not worked out).
 - Rnote: own classifier (closed/open test, corner finding by Ramer–Douglas–Peucker, ellipse fit), the two thresholds above are taken over. The square range (0.85–1/0.85) is an own choice; triangles are not snapped.
 
+## PRC-002 / PRC-005: shape guides and snapping (names only, behaviour not decompiled)
+
+- Guides: `ShapeGuideKind` with states `LineShapeGuideState`, `ArcShapeGuideState`, `AngleShapeGuideState`, `EllipseShapeGuideState`, `RectangleShapeGuideState`; draw tools `Line/Arc/Angle/Ellipse…ShapeGuideDrawTool`; gestures `ShapeGuidePan`, `ShapeGuidePinch`, `ShapeGuideHandle`, `ShapeGuideDoubleTap`, `ShapeGuideDismissTap`; settings `shapeGuideRatioPreserved`, shortcuts `shortcutToggleShapeGuideArc/Line/Square/Circle/Angle`; status bar edits for length, angle, bounds, rotation.
+- Snapping: app options `SnapToGrid`, `SnapToKeyPoints`, separate states for snapping while drawing and while editing; Core `snapToStrokePoints`, `SnapPointsRenderer`, `SelectionTransformSnapDelegate`.
+- Rnote: three axis-aligned guides and point snapping in the shape tool; distances (12 px snap, 16 px handle grab) and the projection rules are own choices.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.

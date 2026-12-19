@@ -172,3 +172,40 @@ impl Shapeable for Shape {
         }
     }
 }
+
+impl Shape {
+    /// The points of the shape that other things can snap to: its ends, corners and its centre.
+    pub fn key_points(&self) -> Vec<Vector2> {
+        match self {
+            Self::Line(line) => vec![line.start, line.end, (line.start + line.end) * 0.5],
+            Self::Arrow(arrow) => vec![arrow.start, arrow.tip],
+            Self::Rectangle(rectangle) => {
+                let lines = rectangle.outline_lines();
+                let center = lines.iter().map(|l| l.start).sum::<Vector2>() * 0.25;
+                lines
+                    .iter()
+                    .flat_map(|l| [l.start, (l.start + l.end) * 0.5])
+                    .chain(std::iter::once(center))
+                    .collect()
+            }
+            Self::Ellipse(ellipse) => [
+                Vector2::ZERO,
+                Vector2::new(ellipse.radii.x, 0.0),
+                Vector2::new(-ellipse.radii.x, 0.0),
+                Vector2::new(0.0, ellipse.radii.y),
+                Vector2::new(0.0, -ellipse.radii.y),
+            ]
+            .into_iter()
+            .map(|p| ellipse.affine.transform_point2(p))
+            .collect(),
+            Self::QuadraticBezier(quadbez) => vec![quadbez.start, quadbez.end],
+            Self::CubicBezier(cubbez) => vec![cubbez.start, cubbez.end],
+            Self::Polyline(polyline) => std::iter::once(polyline.start)
+                .chain(polyline.path.iter().copied())
+                .collect(),
+            Self::Polygon(polygon) => std::iter::once(polygon.start)
+                .chain(polygon.path.iter().copied())
+                .collect(),
+        }
+    }
+}

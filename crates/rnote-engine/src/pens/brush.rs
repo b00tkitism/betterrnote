@@ -78,6 +78,14 @@ impl PenBehaviour for Brush {
     ) -> (EventResult<PenProgress>, WidgetFlags) {
         let mut widget_flags = WidgetFlags::default();
 
+        // With a shape guide shown, strokes are drawn along it.
+        let mut event = event;
+        if let Some(guide) = engine_view.document.guide
+            && let PenEvent::Down { element, .. } | PenEvent::Up { element, .. } = &mut event
+        {
+            element.pos = guide.project(element.pos);
+        }
+
         let event_result = match (&mut self.state, event) {
             (BrushState::Idle, PenEvent::Down { mut element, .. }) => {
                 element.set_time(Some(std::time::Duration::ZERO));

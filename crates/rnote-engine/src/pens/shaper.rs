@@ -72,9 +72,14 @@ impl PenBehaviour for Shaper {
                     .pens_config
                     .shaper_config
                     .new_style_seeds();
-                element.pos = engine_view
-                    .document
-                    .snap_position(element.pos, engine_view.config);
+                element.pos = crate::snap::snap_position(
+                    element.pos,
+                    engine_view.document,
+                    engine_view.store,
+                    engine_view.camera,
+                    engine_view.config,
+                    &[],
+                );
 
                 self.state = ShaperState::BuildShape {
                     builder: new_builder(
@@ -129,9 +134,14 @@ impl PenBehaviour for Shaper {
                 };
                 match &mut event {
                     PenEvent::Down { element, .. } | PenEvent::Up { element, .. } => {
-                        element.pos = engine_view
-                            .document
-                            .snap_position(element.pos, engine_view.config);
+                        element.pos = crate::snap::snap_position(
+                            element.pos,
+                            engine_view.document,
+                            engine_view.store,
+                            engine_view.camera,
+                            engine_view.config,
+                            &[],
+                        );
                     }
                     _ => {}
                 }

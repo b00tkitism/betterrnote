@@ -33,6 +33,9 @@ pub enum ToolStyle {
     /// Picks a colour from the canvas.
     #[serde(rename = "color_picker")]
     ColorPicker,
+    /// Moves and resizes the shape guide.
+    #[serde(rename = "guide")]
+    Guide,
 }
 
 impl Default for ToolStyle {

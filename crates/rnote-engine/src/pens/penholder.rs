@@ -10,7 +10,7 @@ use crate::engine::{EngineView, EngineViewMut};
 use crate::pens::shortcuts::ShortcutAction;
 use crate::widgetflags::WidgetFlags;
 use futures::channel::oneshot;
-use p2d::bounding_volume::Aabb;
+use p2d::bounding_volume::{Aabb, BoundingVolume};
 use p2d::math::Vector2;
 use piet::RenderContext;
 use rnote_compose::eventresult::EventPropagation;
@@ -509,9 +509,24 @@ impl PenHolder {
     }
 }
 
+/// The radius of the handles of the shape guide, in surface coordinates.
+const GUIDE_HANDLE_RADIUS: f64 = 6.0;
+const GUIDE_DARK_COLOR: piet::Color = rnote_compose::color::GNOME_BLUES[4].with_a8(230);
+const GUIDE_LIGHT_COLOR: piet::Color = rnote_compose::color::GNOME_BRIGHTS[0].with_a8(200);
+
 impl DrawableOnDoc for PenHolder {
     fn bounds_on_doc(&self, engine_view: &EngineView) -> Option<Aabb> {
-        self.current_pen.bounds_on_doc(engine_view)
+        let pen_bounds = self.current_pen.bounds_on_doc(engine_view);
+        // The shape guide is shown with every pen.
+        let guide_bounds = engine_view.document.guide.map(|guide| {
+            guide
+                .bounds()
+                .loosened(GUIDE_HANDLE_RADIUS * 2.0 / engine_view.camera.total_zoom())
+        });
+        match (pen_bounds, guide_bounds) {
+            (Some(a), Some(b)) => Some(a.merged(&b)),
+            (a, b) => a.or(b),
+        }
     }
     fn draw_on_doc(
         &self,
@@ -519,6 +534,20 @@ impl DrawableOnDoc for PenHolder {
         engine_view: &EngineView,
     ) -> anyhow::Result<()> {
         cx.save().map_err(|e| anyhow::anyhow!("{e:?}"))?;
+
+        if let Some(guide) = engine_view.document.guide {
+            let total_zoom = engine_view.camera.total_zoom();
+            let outline = guide.to_kurbo();
+            // A light line under a dark one, so that the guide is visible on any background.
+            cx.stroke(&outline, &GUIDE_LIGHT_COLOR, 3.0 / total_zoom);
+            cx.stroke(&outline, &GUIDE_DARK_COLOR, 1.0 / total_zoom);
+            for handle in guide.handles() {
+                let circle =
+                    kurbo::Circle::new((handle.x, handle.y), GUIDE_HANDLE_RADIUS / total_zoom);
+                cx.fill(circle, &GUIDE_LIGHT_COLOR);
+                cx.stroke(circle, &GUIDE_DARK_COLOR, 1.0 / total_zoom);
+            }
+        }
 
         self.current_pen.draw_on_doc(cx, engine_view)?;
 

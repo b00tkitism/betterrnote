@@ -771,6 +771,50 @@ impl StrokeStore {
             .collect()
     }
 
+    /// The key points of a stroke: the points that positions can snap to.
+    pub(crate) fn key_points(&self, key: StrokeKey) -> Vec<Vector2> {
+        match self.stroke_components.get(key).map(|s| s.as_ref()) {
+            Some(Stroke::BrushStroke(brushstroke)) => {
+                let mut points = vec![brushstroke.path.start.pos];
+                points.extend(brushstroke.path.segments.last().map(|s| s.end().pos));
+                points
+            }
+            Some(Stroke::ShapeStroke(shapestroke)) => shapestroke.shape.key_points(),
+            Some(stroke) => {
+                let bounds = stroke.bounds();
+                vec![
+                    bounds.mins,
+                    Vector2::new(bounds.maxs.x, bounds.mins.y),
+                    bounds.maxs,
+                    Vector2::new(bounds.mins.x, bounds.maxs.y),
+                    bounds.center(),
+                ]
+            }
+            None => vec![],
+        }
+    }
+
+    /// The key point of a visible stroke that is nearest to the position and not further away than `max_dist`.
+    pub(crate) fn key_point_near(
+        &self,
+        pos: Vector2,
+        max_dist: f64,
+        ignore: &[StrokeKey],
+    ) -> Option<Vector2> {
+        if !(pos.is_finite() && max_dist > 0.0) {
+            return None;
+        }
+        let bounds = Aabb::from_half_extents(pos, Vector2::splat(max_dist));
+        self.stroke_keys_as_rendered_intersecting_bounds(bounds)
+            .into_iter()
+            .filter(|key| !ignore.contains(key))
+            .flat_map(|key| self.key_points(key))
+            .map(|point| (point, (point - pos).length()))
+            .filter(|(_, dist)| *dist <= max_dist)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(point, _)| point)
+    }
+
     /// The colour of the topmost stroke at the position: its stroke colour, else its fill colour.
     ///
     /// Is `None` when there is no stroke with a colour there (images have none).

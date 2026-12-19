@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 /// Shared engine configuration.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename = "engine_config")]
 pub struct EngineConfig {
     #[serde(rename = "pens_config")]
@@ -20,8 +20,27 @@ pub struct EngineConfig {
     pub optimize_epd: bool,
     #[serde(rename = "snap_positions")]
     pub snap_positions: bool,
+    /// Whether positions also snap to the key points of strokes (ends, corners, centres), when snapping is enabled.
+    #[serde(rename = "snap_key_points")]
+    pub snap_key_points: bool,
     #[serde(skip)]
     pub visual_debug: bool,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self {
+            pens_config: PensConfig::default(),
+            import_prefs: ImportPrefs::default(),
+            export_prefs: ExportPrefs::default(),
+            pen_sounds: false,
+            optimize_epd: false,
+            snap_positions: false,
+            // Only has an effect when snapping is enabled.
+            snap_key_points: true,
+            visual_debug: false,
+        }
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -56,6 +75,7 @@ impl EngineConfigShared {
         write.pen_sounds = config.pen_sounds;
         write.optimize_epd = config.optimize_epd;
         write.snap_positions = config.snap_positions;
+        write.snap_key_points = config.snap_key_points;
         write.visual_debug = config.visual_debug;
     }
 }

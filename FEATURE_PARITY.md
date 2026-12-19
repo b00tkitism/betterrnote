@@ -154,10 +154,10 @@ The completion percentages at the end are counted from the rows of this table; t
 | ID | Feature | Status | Existing implementation | Required work | Pri | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | PRC-001 | Shape tools (line, rect, ellipse, polyline, polygon, bezier, arrow) | IMPLEMENTED (upstream) | `rnote-compose/src/builders/` | rounded rect, triangle, arc | P1 | |
-| PRC-002 | Shape guides (draw along guide) | NOT_STARTED | — | reference: `input-*ShapeGuideDrawTool` | P1 | |
+| PRC-002 | Shape guides (draw along guide) | PARTIAL | line, rectangle and ellipse guides (`rnote_engine::guide`): chosen on the Tools page, shown on the canvas with handles, moved and resized with the Guide tool; brush strokes are drawn along the guide; saved with the document. Reference: `ShapeGuideKind`, `*ShapeGuideDrawTool`. 5 + 5 tests; not tried by hand | arc and angle guides; rotating rectangle / ellipse guides; measurements on the guide; pinch and double-tap gestures; guide changes are not undoable | P1 | |
 | PRC-003 | Shape recognition | TESTED | "Recognize Shapes" switch on the brush page (`rnote_compose::penpath::recognize`, `BrushStroke::recognized_shape`): a finished stroke that looks like a line, triangle, rectangle (square) or ellipse (circle) is replaced by that shape, in the same brush. From the reference (`Input/ShapeRecognition`, `IdealReplacement`): rectangle corner tolerance 1/9 turn, circle radii ratio 0.7–1.3. 7 + 4 tests; not tried by hand | the reference's classifier (own one is used), its triangle snapping (right-angle, isosceles, equilateral), multi-stroke shapes, the undo-to-original notification | P2 | |
 | PRC-004 | Snap to grid | IMPLEMENTED (upstream) | `Document::snap_position` | — | P1 | |
-| PRC-005 | Snap to points/endpoints/angles/objects | NOT_STARTED | — | | P1 | |
+| PRC-005 | Snap to points/endpoints/angles/objects | PARTIAL | **new**: the shape tool snaps to key points of strokes within 12 px (`snap::snap_position`, `StrokeStore::key_point_near`, `Shape::key_points`): ends of brush strokes; ends, corners, side centres and centres of shapes; corners of text and images. Menu toggle "Snap to Points of Strokes" (on by default, needs Snap Positions). Reference has `SnapToGrid`, `SnapToKeyPoints`, `snapToStrokePoints`. 5 tests; not tried by hand | snapping while moving a selection; a visible snap indicator; angle snapping exists only as the shape tool's constraints | P1 | |
 | PRC-006 | Grid types (square, dots, lines, isometric) | IMPLEMENTED (upstream) | `PatternStyle` | triangular grid | P1 | |
 | PRC-007 | Perspective grids (1/2/3-point) | NOT_STARTED | — | | P2 | |
 | PRC-008 | Grid spacing/colour/rotation/origin | PARTIAL | spacing, colour | rotation, origin, major/minor | P2 | |
@@ -232,7 +232,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | PLAT-003 | Android / iPadOS / iOS / ChromeOS | BLOCKED | needs an engine extraction plus a new frontend, mobile SDKs and devices (see PLATFORM_SUPPORT.md) | P2 |
 | SYN-001 | Offline-first sync (WebDAV/S3) | NOT_STARTED | optional | P3 |
 | PERF-001 | Benchmarks (stroke gen, render, load/save) | PARTIAL | harness in `rnote-engine/src/tests/bench.rs` with first results in PERFORMANCE.md (1,000 strokes). Missing: 100k-stroke document, frame times in the app | P1 |
-| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 155 (44 compose, 111 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
+| TST-001 | Automated test suite | IN_PROGRESS | baseline: 3 tests. Now: 170 (44 compose, 126 engine) plus 4 benchmarks. Covers undo/redo, `.rnote` round trips, corrupt files and loading the six older-format sample files | P0 |
 
 ## Completion by area (counted from the rows above)
 
@@ -250,7 +250,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Transformations | 7 | 6 | 0 | 86 % |
 | Nudge/Slice/Eraser/Masks | 5 | 4 | 0 | 80 % |
 | Layers | 4 | 2 | 2 | 50 % |
-| Precision | 8 | 4 | 1 | 50 % |
+| Precision | 8 | 4 | 3 | 50 % |
 | Measurement | 2 | 0 | 1 | 0 % |
 | Colour | 4 | 2 | 2 | 50 % |
 | Interface | 5 | 2 | 2 | 40 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 1 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **68** | **30** | **55 %** |
+| **All** | **124** | **68** | **32** | **55 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.
