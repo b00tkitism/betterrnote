@@ -11,10 +11,14 @@ Changes on top of upstream Rnote `8f2c599d`.
 - **Change the smoothness of selected strokes** after drawing, from a slider in the selector's popover. The path is regenerated from the raw input; it is undoable, and one drag of the slider is one undo step.
 - **Canvas rotation.** Rotate with two fingers together with pinch-zoom and pan; the rotation snaps to 0°/90°/180°/270° within 5°. Reset with *Reset Canvas Rotation* (Ctrl+Alt+0). Both rotation and snapping can be switched off in the canvas menu. The rotation is saved with the document view.
 - **Smoothness shortcuts**: Alt+] and Alt+[ change the brush smoothness in 10 % steps (increasing turns on Smoothed path modelling).
+- **Wider zoom range**: 2 % to 6400 % (was 20 %–600 %).
 - Unit tests for smoothing and the smoothed builder, and an engine-level brush integration test.
 - Engine tests for raw input, re-smoothing (including undo), eraser splitting, camera rotation and `.rnote` round trips.
 - Project documents: feature parity matrix, architecture, plan, tasks, test plan, performance, platform support, license compliance.
 - `scripts/win-env.sh`, for building the engine crates against MSYS2 UCRT64.
+
+### Changed
+- The background pattern is drawn with a single repeat node instead of one texture node per tile, is hidden once it is smaller than 6 px on screen, and its tile bitmap is capped at 2048 px.
 
 ### Fixed
 - `build-aux/cargo_build.py` failed on Windows (MSYS2 UCRT64 Python) because it called `env` and `cp` through `cmd.exe`. It now calls cargo directly and copies with Python.

@@ -18,13 +18,22 @@ impl Engine {
         {
             use crate::ext::GrapheneRectExt;
             use gtk4::{graphene, gsk, prelude::*};
-            use rnote_compose::SplitOrder;
             use rnote_compose::ext::AabbExt;
 
             let viewport = self.camera.viewport();
             let mut rendernodes: Vec<gsk::RenderNode> = vec![];
+            let tile_size = self.document.config.background.tile_size();
+            // Below this on-screen size the pattern would only produce moiré noise, so only the background
+            // colour is drawn (level of detail for low zoom levels).
+            const TILE_MIN_SURFACE_SIZE: f64 = 6.0;
+            let pattern_visible =
+                tile_size.min_element() * self.camera.total_zoom() >= TILE_MIN_SURFACE_SIZE;
 
-            if let Some(image) = &self.background_tile_image {
+            if let Some(image) = self
+                .background_tile_image
+                .as_ref()
+                .filter(|_| pattern_visible)
+            {
                 // Only create the texture once, it is expensive
                 let new_texture = match image.to_memtexture() {
                     Ok(t) => t,
@@ -36,18 +45,22 @@ impl Engine {
                     }
                 };
 
-                for split_bounds in viewport.split_extended_origin_aligned(
-                    self.document.config.background.tile_size(),
-                    SplitOrder::default(),
-                ) {
-                    rendernodes.push(
-                        gsk::TextureNode::new(
-                            &new_texture,
-                            &graphene::Rect::from_p2d_aabb(split_bounds),
-                        )
-                        .upcast(),
-                    );
-                }
+                // A single repeat node covers the viewport with the origin-aligned tile, so the cost does not
+                // depend on how many tiles are visible.
+                let tile_bounds = Aabb::new(Vector2::ZERO, tile_size);
+                let repeat_bounds = viewport.extend_by(tile_size);
+                let tile_node = gsk::TextureNode::new(
+                    &new_texture,
+                    &graphene::Rect::from_p2d_aabb(tile_bounds),
+                );
+                rendernodes.push(
+                    gsk::RepeatNode::new(
+                        &graphene::Rect::from_p2d_aabb(repeat_bounds),
+                        tile_node,
+                        Some(&graphene::Rect::from_p2d_aabb(tile_bounds)),
+                    )
+                    .upcast(),
+                );
             }
 
             self.background_rendernodes = rendernodes;
@@ -127,8 +140,21 @@ impl Engine {
     /// Regenerate the background tile image, origin indicator and updates the background rendering.
     pub fn background_rendering_regenerate(&mut self) -> WidgetFlags {
         let mut widget_flags = WidgetFlags::default();
-        let image_scale = self.camera.image_scale();
         let scale_factor = self.camera.scale_factor();
+        // Cap the tile bitmap size. At very high zoom levels the tile would otherwise exceed texture size limits,
+        // there it gets magnified instead.
+        const TILE_IMAGE_MAX_SIZE: f64 = 2048.0;
+        let tile_extent = self
+            .document
+            .config
+            .background
+            .tile_size()
+            .max_element()
+            .max(1.0);
+        let image_scale = self
+            .camera
+            .image_scale()
+            .min(TILE_IMAGE_MAX_SIZE / tile_extent);
 
         match self.document.config.background.gen_tile_image(image_scale) {
             Ok(image) => {

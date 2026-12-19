@@ -22,7 +22,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | CAN-001 | Infinite canvas, all directions | IMPLEMENTED (upstream) | `document/layout.rs` `Layout::Infinite` | none | P0 | Strokes can be drawn at any coordinate; doc expands around content |
 | CAN-002 | Pan (unrestricted) | IMPLEMENTED (upstream) | `rnote-ui/src/canvaswrapper.rs` drag gestures, `camera.rs` | none | P0 | Pan in all directions with touch/mouse/trackpad |
 | CAN-003 | Smooth zoom, zoom to cursor/focal point | IMPLEMENTED (upstream) | `canvaswrapper.rs` ctrl+scroll, `GestureZoom`; `Camera::zoom_w_timeout` | review smoothness vs reference pinch | P0 | Zoom keeps the point under the cursor / pinch centre fixed |
-| CAN-004 | Configurable zoom limits / extreme zoom | PARTIAL | `Camera::ZOOM_MIN=0.2`, `ZOOM_MAX=6.0` hard-coded | make limits configurable, widen range, precision strategy (CAN-005) | P1 | Zoom 0.01..100 without visible jitter |
+| CAN-004 | Configurable zoom limits / extreme zoom | PARTIAL | range widened to 2 %–6400 % (`Camera::ZOOM_MIN=0.02`, `ZOOM_MAX=64`); background drawn as one `gsk::RepeatNode` (cost no longer grows with the number of visible tiles), pattern hidden below 6 px on screen, tile bitmap capped at 2048 px. Stroke bitmaps were already clipped to the viewport. The reference keeps `minZoom`/`maxZoom` in its managed layer; values not recovered | user-configurable limits; jitter measurement at high zoom / large coordinates (CAN-005); benchmark low-zoom stroke rendering | P1 | Zoom 0.01..100 without visible jitter |
 | CAN-005 | Large-coordinate precision (floating origin) | NOT_STARTED | f64 doc coords; cairo uses f64 | measure jitter at 1e6..1e9; render relative to viewport origin | P2 | No visible jitter at 1e7 coordinates |
 | CAN-006 | Free canvas rotation | TESTED | **new**: `Camera::rotation` (radians, serialized with default 0, saved in `.rnote`), rotation about the viewport centre in `transform()` and `transform_for_gtk_snapshot()`, rotated viewport = AABB of the rotated visible rect (culling), rotation-aware `transform_bounds`/`transform_inv_bounds`, pan deltas mapped through the rotation (`surface_delta_to_offset_delta`), zoom tools keep the focal point (`offset_for_doc_pos_at_surface_pos`) | known gaps: offset clamping in fixed-size layouts uses unrotated bounds; cached stroke bitmaps are resampled when rotated (slight blur until a rotation-aware re-render) | P0 | Canvas rotates freely; drawing/selection/export unaffected (world coordinates) |
 | CAN-007 | Two-finger rotation, combined pan+zoom+rotate | IMPLEMENTED | **new**: `GestureRotate` grouped with `GestureZoom` in `canvaswrapper.rs`; one handler pins the document point under the starting centroid to the current centroid while zoom and angle follow the fingers (like the reference `CanvasPinchGesture` update, which sets translation, rotation and scale together and uses a constant rotation when rotation is disabled). Setting `canvas-rotation` turns rotation off | not tested on a touch device (none available) | P0 | Simultaneous pan/zoom/rotate about gesture centroid |
@@ -46,7 +46,7 @@ The completion percentages at the end are counted from the rows of this table; t
 | REN-004 | Background (threaded) rendering | IMPLEMENTED (upstream) | rayon tasks `regenerate_rendering_*_threaded` | none | P0 | |
 | REN-005 | Incremental rendering while drawing | IMPLEMENTED (upstream) | `append_rendering_last_segments` | none | P0 | |
 | REN-006 | GPU-accelerated stroke rendering (wgpu/Vello) | NOT_STARTED | GTK GSK renders cached textures | benchmark first (PERFORMANCE.md); evaluate Vello | P2 | Only after benchmark shows need |
-| REN-007 | Tile / multi-resolution caches, LOD | NOT_STARTED | per-stroke images only | evaluate after benchmarks | P2 | 100k-stroke benchmark ≥ 60 FPS pan |
+| REN-007 | Tile / multi-resolution caches, LOD | PARTIAL | background pattern LOD (hidden below 6 px on screen) and a single repeat node | stroke LOD, evaluate after benchmarks | P2 | 100k-stroke benchmark ≥ 60 FPS pan |
 | REN-008 | Blend modes (stroke/layer) | PARTIAL | highlighter pass uses a separate blend | general blend modes per layer | P2 | Multiply/screen/etc. per layer, exported correctly |
 | REN-009 | Non-destructive masks | NOT_STARTED | — | see MSK-* | P2 | |
 | REN-010 | Brush textures (stamp/grain shaders) | PARTIAL | `style/textured` dot texture | stamp-based brush renderer (reference: `StampStrokeRenderer`, `PencilStrokeRenderer`, grain shader configs) | P1 | Pencil/charcoal look generated from stroke data |
@@ -241,7 +241,7 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Area | Rows | Done | Partial | % done |
 |---|---|---|---|---|
 | Canvas | 16 | 8 | 5 | 50 % |
-| Rendering | 12 | 5 | 3 | 42 % |
+| Rendering | 12 | 5 | 4 | 42 % |
 | Stroke model | 9 | 3 | 4 | 33 % |
 | Input | 12 | 5 | 4 | 42 % |
 | Brushes | 7 | 3 | 2 | 43 % |
@@ -262,6 +262,6 @@ Done = IMPLEMENTED, TESTED or VERIFIED. Partial = PARTIAL or IN_PROGRESS. Rows m
 | Sync | 1 | 0 | 0 | 0 % |
 | Performance | 1 | 0 | 0 | 0 % |
 | Testing | 1 | 0 | 1 | 0 % |
-| **All** | **124** | **51** | **28** | **41 %** |
+| **All** | **124** | **51** | **29** | **41 %** |
 
 These are coarse, feature-group rows. Many rows stand for several of the specification's sub-bullets, so the percentages overstate how complete the full specification is. The rows will be split up as each area is worked on.

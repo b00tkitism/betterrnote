@@ -35,3 +35,4 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 - Windows 10 19045: the app starts after `meson install` (launch check, 15 s, no errors apart from upstream GTK min-size warnings).
 - Drawing with the Smoothed builder has not yet been checked by hand on a device. **Not verified.**
 - Two-finger rotation has not been tried on a touchscreen (none available). **Not verified.**
+- Windows 10 19045, after the repeat-node background change: a screenshot of a new document shows the dot pattern rendered and aligned. Extreme zoom levels (2 %, 6400 %) have not been looked at. **Not verified.**
