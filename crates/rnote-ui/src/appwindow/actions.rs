@@ -121,6 +121,58 @@ impl RnAppWindow {
             ));
             self.add_action(&action);
         }
+        // Mirroring the selection
+        for (name, horizontal) in [
+            ("selection-flip-horizontal", true),
+            ("selection-flip-vertical", false),
+        ] {
+            let action = gio::SimpleAction::new(name, None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(canvas) = appwindow.active_tab_canvas() else {
+                        return;
+                    };
+                    let widget_flags = canvas.engine_mut().flip_selection(horizontal);
+                    appwindow.handle_widget_flags(widget_flags, &canvas);
+                }
+            ));
+            self.add_action(&action);
+        }
+        // Zoom to fit the whole drawing, or the selection
+        for (name, selection) in [("zoom-fit-content", false), ("zoom-fit-selection", true)] {
+            let action = gio::SimpleAction::new(name, None);
+            action.connect_activate(clone!(
+                #[weak(rename_to=appwindow)]
+                self,
+                move |_, _| {
+                    let Some(wrapper) = appwindow.active_tab_wrapper() else {
+                        return;
+                    };
+                    let canvas = wrapper.canvas();
+                    let bounds = if selection {
+                        canvas.engine_ref().selection_bounds()
+                    } else {
+                        canvas.engine_ref().content_bounds()
+                    };
+                    let Some(bounds) = bounds else {
+                        return;
+                    };
+                    // workaround for https://gitlab.gnome.org/GNOME/gtk/-/issues/187
+                    wrapper.workaround_cancel_kinetic_scrolling_for_zoom();
+
+                    let new_zoom = canvas.engine_ref().zoom_for_fit(bounds);
+                    let mut widget_flags = canvas.engine_mut().zoom_w_timeout(new_zoom);
+                    widget_flags |= canvas
+                        .engine_mut()
+                        .camera
+                        .set_viewport_center(bounds.center());
+                    appwindow.handle_widget_flags(widget_flags, &canvas)
+                }
+            ));
+            self.add_action(&action);
+        }
         let action_selection_invert_color = gio::SimpleAction::new("selection-invert-color", None);
         self.add_action(&action_selection_invert_color);
         let action_selection_select_all = gio::SimpleAction::new("selection-select-all", None);
@@ -1306,6 +1358,10 @@ impl RnAppWindow {
         app.set_accels_for_action("win.selection-forward", &["<Ctrl>bracketright"]);
         app.set_accels_for_action("win.selection-backward", &["<Ctrl>bracketleft"]);
         app.set_accels_for_action("win.selection-to-back", &["<Ctrl><Shift>bracketleft"]);
+        app.set_accels_for_action("win.selection-flip-horizontal", &["<Ctrl><Shift>h"]);
+        app.set_accels_for_action("win.selection-flip-vertical", &["<Ctrl><Alt>h"]);
+        app.set_accels_for_action("win.zoom-fit-content", &["<Ctrl>9", "<Ctrl>KP_9"]);
+        app.set_accels_for_action("win.zoom-fit-selection", &["<Ctrl>8", "<Ctrl>KP_8"]);
         app.set_accels_for_action("win.zoom-out", &["<Ctrl>minus", "<Ctrl>KP_Subtract"]);
         app.set_accels_for_action("win.import-file", &["<Ctrl><Shift>i"]);
         app.set_accels_for_action("win.undo", &["<Ctrl>z"]);

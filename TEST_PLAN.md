@@ -26,6 +26,7 @@ The UI crate is built through meson (see PLATFORM_SUPPORT.md).
 | Engine: stacking order | `rnote-engine/src/tests/z_order.rs` | 7 | drawing order; to front/back; several strokes keep their relative order; forward/backward step over overlapping strokes; step without overlap; undo/redo and save/load; nothing selected |
 | Engine: camera rotation | `rnote-engine/src/tests/camera_rotation.rs` | 3 | rotation about a pivot keeps it fixed; snapping; rotation survives an `.rnote` round trip |
 | Engine: layers | `rnote-engine/src/tests/layers.rs` | 14 | one layer by default; strokes go to the active layer; layer order decides stacking; hidden layers are not drawn, selected or erased; locked layers are drawn but not selected, erased or split; drawing never lands on a hidden or locked layer; removing a layer (not the last); merge down keeps stacking; duplicate; move selection to a layer; select layer contents; undo/redo of layer changes; opacity clamping and slider drags as one undo step; save/load; older files get a single layer |
+| Engine: flip and fit | `rnote-engine/src/tests/flip_and_fit.rs` | 7 | flip mirrors about the selection centre and keeps the stroke width; flipping twice restores; vertical flip with undo/redo; save/load of a flipped stroke; nothing selected; fitted bounds are inside the view, centred and fill 90 % at four rotations and three aspect ratios; fit zoom respects the zoom limits and an unsized view; content and selection bounds |
 
 ## Planned categories (from the specification)
 

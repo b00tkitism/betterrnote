@@ -62,6 +62,16 @@
         </section>
         <section>
           <item>
+            <attribute name="label" translatable="yes">Zoom to _Fit Drawing</attribute>
+            <attribute name="action">win.zoom-fit-content</attribute>
+          </item>
+          <item>
+            <attribute name="label" translatable="yes">Zoom to Se_lection</attribute>
+            <attribute name="action">win.zoom-fit-selection</attribute>
+          </item>
+        </section>
+        <section>
+          <item>
             <attribute name="label" translatable="yes">_Return to Origin Page</attribute>
             <attribute name="action">win.return-origin-page</attribute>
           </item>

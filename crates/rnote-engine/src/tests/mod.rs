@@ -2,6 +2,7 @@
 
 mod bench;
 mod camera_rotation;
+mod flip_and_fit;
 mod history_and_files;
 mod layers;
 mod smoothing;

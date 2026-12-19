@@ -320,7 +320,8 @@ impl Transformable for BrushStroke {
             }
         }
         // Using the geometric mean behaves the best when scaling non-uniformly.
-        let scale_scalar = (scale[0] * scale[1]).sqrt();
+        // The absolute value, because mirroring is a negative scale.
+        let scale_scalar = (scale[0] * scale[1]).abs().sqrt();
         self.style
             .set_stroke_width(self.style.stroke_width() * scale_scalar);
     }

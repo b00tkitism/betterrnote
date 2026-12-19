@@ -952,6 +952,80 @@ impl Engine {
             | self.update_rendering_current_viewport()
     }
 
+    /// Mirrors the selection about the centre of its bounds: left-right when `horizontal`, else top-bottom.
+    ///
+    /// Text is moved to its mirrored position but stays readable.
+    pub fn flip_selection(&mut self, horizontal: bool) -> WidgetFlags {
+        let keys = self.store.selection_keys_as_rendered();
+        let Some(bounds) = self.store.bounds_for_strokes(&keys) else {
+            return WidgetFlags::default();
+        };
+        let center = bounds.center();
+        let scale = if horizontal {
+            Vector2::new(-1.0, 1.0)
+        } else {
+            Vector2::new(1.0, -1.0)
+        };
+        let (text_keys, other_keys): (Vec<StrokeKey>, Vec<StrokeKey>) =
+            keys.iter().partition(|&&key| {
+                matches!(
+                    self.store.get_stroke_ref(key),
+                    Some(crate::strokes::Stroke::TextStroke(_))
+                )
+            });
+        self.store
+            .scale_strokes_with_pivot(&other_keys, scale, center);
+        for key in text_keys {
+            if let Some(text_bounds) = self.store.bounds_for_strokes(&[key]) {
+                let text_center = text_bounds.center();
+                let mirrored = center + (text_center - center) * scale;
+                self.store.translate_strokes(&[key], mirrored - text_center);
+            }
+        }
+        self.store.set_rendering_dirty_for_strokes(&keys);
+
+        let mut widget_flags = self.current_pen_update_state()
+            | self.record(Instant::now())
+            | self.update_content_rendering_current_viewport();
+        widget_flags.store_modified = true;
+        widget_flags.redraw = true;
+        widget_flags
+    }
+
+    /// The part of the view that content is fitted into, the rest is left as a margin around it.
+    pub const FIT_VIEW_FRACTION: f64 = 0.9;
+
+    /// The zoom at which the given document bounds fill the view, leaving a margin.
+    ///
+    /// Takes the view rotation into account.
+    pub fn zoom_for_fit(&self, bounds: Aabb) -> f64 {
+        let extents = bounds.extents();
+        let (sin, cos) = self.camera.rotation().sin_cos();
+        // The size of the bounds on the surface at a total zoom of 1.
+        let width = (cos.abs() * extents[0] + sin.abs() * extents[1]).max(1.0);
+        let height = (sin.abs() * extents[0] + cos.abs() * extents[1]).max(1.0);
+        let size = self.camera.size();
+        let total_zoom = (size[0] / width).min(size[1] / height) * Self::FIT_VIEW_FRACTION;
+        let zoom = total_zoom / self.camera.scale_factor();
+        if zoom.is_finite() && zoom > 0.0 {
+            zoom.clamp(Camera::ZOOM_MIN, Camera::ZOOM_MAX)
+        } else {
+            Camera::ZOOM_DEFAULT
+        }
+    }
+
+    /// The bounds of all visible strokes.
+    pub fn content_bounds(&self) -> Option<Aabb> {
+        self.store
+            .bounds_for_strokes(&self.store.stroke_keys_as_rendered())
+    }
+
+    /// The bounds of the selected strokes.
+    pub fn selection_bounds(&self) -> Option<Aabb> {
+        self.store
+            .bounds_for_strokes(&self.store.selection_keys_as_rendered())
+    }
+
     pub fn trash_selection(&mut self) -> WidgetFlags {
         let selection_keys = self.store.selection_keys_as_rendered();
         self.store.set_trashed_keys(&selection_keys, true);

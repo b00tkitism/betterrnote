@@ -72,6 +72,11 @@ Deviations:
 - Layer menu actions: `Duplicate`, `Delete`, `MergeLayer`, `SelectLayerContents`, `ToggleLayerVisibility`, `SetLayerOpacity`.
 - Used for Rnote: the same set of fields and operations, and opacity edits bracketed as one undo step. **Not taken from the reference** (not found, own choices): what merge does to stacking (merged strokes go on top of the lower layer), where a new layer is inserted (above the active one), default names, and what happens when the active layer is hidden or locked. Automatic layering mode, layer focus, scrubbing and thumbnails are not implemented.
 
+## TRF-003 / CAN-009: flip and zoom to fit
+
+- App DLL: selection commands `FlipHorizontally`, `FlipVertically` (buttons `btnFlipHorizontal`, `btnFlipVertical`); view commands `ZoomToFit`, `ZoomToSelection`. Core: settings keys `shortcutZoomToFit`, `shortcutZoomToSelection`.
+- Only the existence and names of the commands were taken. The pivot (selection centre), the 10 % margin and the key bindings are own choices; the reference's default keys are in its settings database, not in the binaries.
+
 ## Other leads (not yet analysed)
 
 - Smoothness shortcuts: `shortcutActiveToolSmoothnessIncrement` and `…Decrement`.
